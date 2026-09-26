@@ -3,16 +3,16 @@
 palette = 'catppuccin_mocha'
 
 format = """
-[┌─](lavender)\
-[](lavender)\
+[┌─](rosewater)\
+[](rosewater)\
 $os\
 $username\
-[](bg:mauve fg:lavender)\
+[](bg:flamingo fg:rosewater)\
 $directory\
-[](bg:flamingo fg:mauve)\
+[](bg:mauve fg:flamingo)\
 $git_branch\
 $git_status\
-[](fg:flamingo bg:rosewater)\
+[](fg:mauve bg:lavender)\
 $c\
 $rust\
 $golang\
@@ -24,17 +24,17 @@ $kotlin\
 $haskell\
 $python\
 $conda\
-[](fg:rosewater bg:surface1)\
+[](fg:lavender bg:surface1)\
 $time\
 [](fg:surface1)\
 $cmd_duration\
 $line_break\
-[└─](lavender)\
+[└─](rosewater)\
 $character"""
 
 [os]
 disabled = false
-style = "bg:lavender fg:crust"
+style = "bg:rosewater fg:crust"
 
 [os.symbols]
 Arch = "󰣇"
@@ -42,67 +42,67 @@ Linux = "󰌛"
 
 [username]
 show_always = true
-style_user = "bg:lavender fg:crust"
-style_root = "bg:lavender fg:crust"
+style_user = "bg:rosewater fg:crust"
+style_root = "bg:rosewater fg:crust"
 format = '[ $user ]($style)'
 
 [directory]
-style = "bg:mauve fg:crust"
+style = "bg:flamingo fg:crust"
 format = "[ $path ]($style)"
 truncation_length = 3
 truncation_symbol = "…/"
 
 [git_branch]
-style = "bg:flamingo"
-format = '[[ $symbol $branch ](fg:crust bg:flamingo)]($style)'
+style = "bg:mauve"
+format = '[[ $symbol $branch ](fg:crust bg:mauve)]($style)'
 
 [git_status]
-style = "bg:flamingo"
-format = '[[($all_status$ahead_behind )](fg:crust bg:flamingo)]($style)'
+style = "bg:mauve"
+format = '[[($all_status$ahead_behind )](fg:crust bg:mauve)]($style)'
 
 [c]
-style = "bg:rosewater"
-format = '[[ $symbol( $version) ](fg:crust bg:rosewater)]($style)'
+style = "bg:lavender"
+format = '[[ $symbol( $version) ](fg:crust bg:lavender)]($style)'
 
 [rust]
-style = "bg:rosewater"
-format = '[[ $symbol( $version) ](fg:crust bg:rosewater)]($style)'
+style = "bg:lavender"
+format = '[[ $symbol( $version) ](fg:crust bg:lavender)]($style)'
 
 [golang]
-style = "bg:rosewater"
-format = '[[ $symbol( $version) ](fg:crust bg:rosewater)]($style)'
+style = "bg:lavender"
+format = '[[ $symbol( $version) ](fg:crust bg:lavender)]($style)'
 
 [nodejs]
-style = "bg:rosewater"
-format = '[[ $symbol( $version) ](fg:crust bg:rosewater)]($style)'
+style = "bg:lavender"
+format = '[[ $symbol( $version) ](fg:crust bg:lavender)]($style)'
 
 [bun]
-style = "bg:rosewater"
-format = '[[ $symbol( $version) ](fg:crust bg:rosewater)]($style)'
+style = "bg:lavender"
+format = '[[ $symbol( $version) ](fg:crust bg:lavender)]($style)'
 
 [php]
-style = "bg:rosewater"
-format = '[[ $symbol( $version) ](fg:crust bg:rosewater)]($style)'
+style = "bg:lavender"
+format = '[[ $symbol( $version) ](fg:crust bg:lavender)]($style)'
 
 [java]
-style = "bg:rosewater"
-format = '[[ $symbol( $version) ](fg:crust bg:rosewater)]($style)'
+style = "bg:lavender"
+format = '[[ $symbol( $version) ](fg:crust bg:lavender)]($style)'
 
 [kotlin]
-style = "bg:rosewater"
-format = '[[ $symbol( $version) ](fg:crust bg:rosewater)]($style)'
+style = "bg:lavender"
+format = '[[ $symbol( $version) ](fg:crust bg:lavender)]($style)'
 
 [haskell]
-style = "bg:rosewater"
-format = '[[ $symbol( $version) ](fg:crust bg:rosewater)]($style)'
+style = "bg:lavender"
+format = '[[ $symbol( $version) ](fg:crust bg:lavender)]($style)'
 
 [python]
-style = "bg:rosewater"
-format = '[[ $symbol( $version)(\($virtualenv\)) ](fg:crust bg:rosewater)]($style)'
+style = "bg:lavender"
+format = '[[ $symbol( $version)(\($virtualenv\)) ](fg:crust bg:lavender)]($style)'
 
 [conda]
-style = "bg:rosewater"
-format = '[[ $symbol$environment ](fg:crust bg:rosewater)]($style)'
+style = "bg:lavender"
+format = '[[ $symbol$environment ](fg:crust bg:lavender)]($style)'
 ignore_base = false
 
 [time]
@@ -124,9 +124,10 @@ disabled = false
 
 [character]
 disabled = false
-success_symbol = '[❯](bold fg:lavender)'
+# success_symbol = '[❯](bold fg:rosewater)'
+success_symbol = '[❯](bold fg:rosewater)'
 error_symbol = '[❯](bold fg:red)'
-vimcmd_symbol = '[❮](bold fg:lavender)'
+vimcmd_symbol = '[❮](bold fg:mauve)'
 vimcmd_replace_one_symbol = '[❮](bold fg:mauve)'
 vimcmd_replace_symbol = '[❮](bold fg:mauve)'
 vimcmd_visual_symbol = '[❮](bold fg:green)'

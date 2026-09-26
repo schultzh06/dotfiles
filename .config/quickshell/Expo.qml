@@ -223,8 +223,13 @@ Item {
     // the cards' own click handlers already use, so this always lands on
     // the right monitor regardless of which screen's Expo instance caught
     // the keypress.
+    // Escape just dismisses. Rides the same OnDemand keyboard focus as the
+    // number keys -- not the reverted Exclusive grab (see shell.qml).
     Keys.onPressed: (event) => {
-        if (event.key >= Qt.Key_0 && event.key <= Qt.Key_9) {
+        if (event.key === Qt.Key_Escape) {
+            ExpoState.hide();
+            event.accepted = true;
+        } else if (event.key >= Qt.Key_0 && event.key <= Qt.Key_9) {
             var n = event.key === Qt.Key_0 ? 10 : (event.key - Qt.Key_0);
             Hyprland.dispatch("hl.dsp.focus({ workspace = " + n + " })");
             ExpoState.hide();

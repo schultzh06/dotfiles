@@ -2,8 +2,9 @@ import QtQuick
 import Quickshell.Hyprland
 import "../"
 
-// Fixed 10-slot workspace switcher for one monitor. Slots never appear or
-// disappear (unlike the old waybar buttons) -- they just dim/brighten, which
+// 10-slot workspace switcher for one monitor, showing only 1-6 unless a
+// higher workspace is in use. Visible slots don't come and go per-workspace
+// (unlike the old waybar buttons) -- they just dim/brighten, which
 // keeps the bar from jumping around, while a single pill slides between
 // slots (via ListView's native highlight-follows-current-item) with a
 // spring animation to show the active one. Urgent workspaces pulse red.
@@ -24,16 +25,38 @@ Item {
     }
     readonly property int activeId: (hyprMonitor && hyprMonitor.activeWorkspace) ? hyprMonitor.activeWorkspace.id : -1
 
-    readonly property int slotSize: 24
+    readonly property int slotSize: Theme.barHeight - 6
     readonly property int slotSpacing: 3
     readonly property var slotIds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
-    implicitWidth: slotSize * 10 + slotSpacing * 9
+    // Only slots 1-6 show by default; 7-10 appear when needed. The count
+    // extends up to the highest workspace that exists on *any* monitor (so
+    // an "active elsewhere" slot is never hidden) or the one focused here.
+    // All 10 delegates always exist -- the root just clips to the visible
+    // count, so extra slots slide into view as the width animates.
+    readonly property int minSlots: 6
+    readonly property int visibleCount: {
+        var n = Math.max(root.minSlots, root.activeId);
+        var ws = Hyprland.workspaces.values;
+        for (var i = 0; i < ws.length; i++) {
+            if (ws[i].id > n) n = ws[i].id;
+        }
+        return Math.min(n, root.slotIds.length);
+    }
+
+    clip: true
+    implicitWidth: slotSize * visibleCount + slotSpacing * (visibleCount - 1)
     implicitHeight: Theme.barHeight - 6
+    Behavior on implicitWidth {
+        NumberAnimation { duration: Theme.animMed; easing.type: Easing.OutCubic }
+    }
 
     ListView {
         id: list
-        anchors.fill: parent
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        width: root.slotSize * root.slotIds.length + root.slotSpacing * (root.slotIds.length - 1)
         orientation: ListView.Horizontal
         interactive: false
         spacing: root.slotSpacing
@@ -68,6 +91,32 @@ Item {
             readonly property bool exists: wsObj !== null
             readonly property bool isActive: root.activeId === wsId
             readonly property bool isUrgent: wsObj !== null && wsObj.urgent
+            // True when this workspace is assigned to some *other* monitor
+            // (whether or not it's that monitor's currently-focused one) --
+            // Hyprland pins each workspace to one monitor at a time, so this
+            // is "does it live over there", not "is it focused over there".
+            // Lets a slot be visually distinct from both "active here" (the
+            // sliding highlight pill) and "doesn't exist anywhere".
+            readonly property bool isActiveElsewhere: {
+                var list_ = Hyprland.workspaces.values;
+                for (var i = 0; i < list_.length; i++) {
+                    var w = list_[i];
+                    if (w.id === wsId && w.monitor && w.monitor.name !== root.screenName) return true;
+                }
+                return false;
+            }
+
+            // Window count for this workspace id on whichever monitor holds
+            // it, so "active elsewhere" slots get dots too. Capped at 4 dots.
+            readonly property int windowCount: {
+                var list_ = Hyprland.workspaces.values;
+                for (var i = 0; i < list_.length; i++) {
+                    var w = list_[i];
+                    if (w.id === wsId) return w.toplevels.values.length;
+                }
+                return 0;
+            }
+            readonly property int dotCount: Math.min(windowCount, 4)
 
             width: root.slotSize
             height: root.slotSize
@@ -77,15 +126,30 @@ Item {
                 NumberAnimation { duration: Theme.animFast; easing.type: Theme.easeOutBack }
             }
 
+            TextMetrics {
+                id: numMetrics
+                font: numText.font
+                text: numText.text
+            }
+
             Text {
+                id: numText
                 anchors.centerIn: parent
+                // Nudged up so the digit + dot row reads as centered, and
+                // horizontally by the glyph's ink offset -- narrow digits
+                // like "1" sit off-center within their advance box.
+                anchors.verticalCenterOffset: -2
+                anchors.horizontalCenterOffset: -(numMetrics.tightBoundingRect.x
+                    + numMetrics.tightBoundingRect.width / 2 - numMetrics.advanceWidth / 2)
                 text: slotItem.wsId
                 font.family: Theme.fontFamily
                 font.pixelSize: 11
-                font.bold: slotItem.isActive
+                font.bold: slotItem.isActive || slotItem.isActiveElsewhere
                 color: slotItem.isActive
                     ? Theme.base
-                    : (slotItem.exists ? Theme.subtext1 : Theme.overlay0)
+                    : (slotItem.isActiveElsewhere
+                        ? Theme.accent
+                        : (slotItem.exists ? Theme.subtext1 : Theme.overlay0))
                 opacity: slotItem.exists || slotItem.isActive ? 1.0 : 0.45
 
                 Behavior on color { ColorAnimation { duration: Theme.animMed } }
@@ -99,9 +163,32 @@ Item {
                 }
             }
 
+            Row {
+                // Rounded (not anchored) so the 3px dots land on whole
+                // pixels instead of blurring across two rows.
+                x: Math.round((parent.width - width) / 2)
+                y: Math.round(numText.y + numText.baselineOffset + 4)
+                spacing: 2
+
+                Repeater {
+                    model: slotItem.dotCount
+                    delegate: Rectangle {
+                        width: 3
+                        height: 3
+                        radius: 1.5
+                        color: Qt.alpha(slotItem.isActive
+                            ? Theme.base
+                            : (slotItem.isActiveElsewhere ? Theme.accent : Theme.subtext1),
+                            0.6)
+                        Behavior on color { ColorAnimation { duration: Theme.animMed } }
+                    }
+                }
+            }
+
             MouseArea {
                 id: slotMouse
                 anchors.fill: parent
+                enabled: slotItem.wsId <= root.visibleCount
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: Hyprland.dispatch("hl.dsp.focus({ workspace = " + slotItem.wsId + " })")

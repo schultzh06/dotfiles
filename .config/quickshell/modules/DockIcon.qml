@@ -14,7 +14,13 @@ Item {
     readonly property var desktopEntry: entry.desktopEntry
     readonly property var toplevels: entry.toplevels || []
     readonly property bool running: toplevels.length > 0
+    readonly property bool isSeparator: entry.isSeparator === true
+    readonly property bool isLauncher: entry.isLauncher === true
+    // Entries drawn as an accent-colored glyph tile instead of a theme
+    // icon: the launcher's Arch logo, or any pin with a `glyph` field.
+    readonly property string tileGlyph: isLauncher ? "\uf303" : (entry.glyph || "") // nf-linux-archlinux
     readonly property string displayIcon: {
+        if (isSeparator || tileGlyph) return "";
         if (entry.icon) return Quickshell.iconPath(entry.icon, true);
         if (entry.appIdKey) return Quickshell.iconPath(entry.appIdKey, true);
         return "";
@@ -23,7 +29,7 @@ Item {
     property int cycleIndex: 0
 
     anchors.bottom: parent.bottom
-    width: Theme.dockIconSize * magnify
+    width: isSeparator ? Theme.dockSeparatorWidth : Theme.dockIconSize * magnify
     height: Theme.dockIconSize * magnify + 14
 
     // No overshoot here on purpose: magnify already tracks the cursor
@@ -55,8 +61,41 @@ Item {
         anchors.bottomMargin: 10
         transform: Translate { id: bounceTranslate }
 
+        // Catppuccin tile in the current accent color (launcher, and pins
+        // with a `glyph`) rather than a stock, off-palette theme icon.
         Rectangle {
-            visible: root.displayIcon.length === 0
+            visible: root.tileGlyph.length > 0
+            anchors.fill: parent
+            radius: height * 0.26
+            color: Theme.alpha(Theme.accent, 0.14)
+            border.width: 1.5
+            border.color: Theme.alpha(Theme.accent, 0.55)
+            Text {
+                id: archGlyph
+                anchors.centerIn: parent
+                // Center the logo's actual ink, not the glyph's advance box
+                // (side bearings and ascent/descent put it visibly off).
+                // Horizontally, the Arch glyph's ink box also includes the
+                // small (R) mark hanging off the logo's lower right, so it'd
+                // center the logo+mark pair instead -- the logo itself is
+                // square and the mark sits within its height, so its width
+                // is the ink *height* and its center is x + height / 2.
+                anchors.horizontalCenterOffset: -(archInk.tightBoundingRect.x
+                    + (root.isLauncher ? archInk.tightBoundingRect.height : archInk.tightBoundingRect.width) / 2
+                    - archGlyph.implicitWidth / 2)
+                anchors.verticalCenterOffset: -(archMetrics.ascent + archInk.tightBoundingRect.y
+                    + archInk.tightBoundingRect.height / 2 - archGlyph.implicitHeight / 2)
+                text: root.tileGlyph
+                color: Theme.accent
+                font.family: Theme.iconFontFamily
+                font.pixelSize: parent.height * (root.isLauncher ? 0.55 : 0.6)
+                TextMetrics { id: archInk; font: archGlyph.font; text: archGlyph.text }
+                FontMetrics { id: archMetrics; font: archGlyph.font }
+            }
+        }
+
+        Rectangle {
+            visible: root.displayIcon.length === 0 && !root.tileGlyph && !root.isSeparator
             anchors.fill: parent
             radius: 10
             color: Theme.surface1
@@ -76,6 +115,17 @@ Item {
             source: root.displayIcon
             smooth: true
         }
+    }
+
+    Rectangle {
+        visible: root.isSeparator
+        width: 2
+        height: Theme.dockIconSize * 0.7
+        radius: 1
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 10 + Theme.dockIconSize * 0.15
+        color: Theme.alpha(Theme.accent, 0.35)
     }
 
     Row {

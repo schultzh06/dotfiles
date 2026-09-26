@@ -1,9 +1,13 @@
 pragma Singleton
 import QtQuick
+import Quickshell
+import Quickshell.Io
 
 // Catppuccin Mocha, matching ~/.config/waybar/style.css, plus the animation
 // constants shared across every bar module.
 QtObject {
+    id: root
+
     readonly property color base: "#1e1e2e"
     readonly property color mantle: "#181825"
     readonly property color crust: "#11111b"
@@ -24,9 +28,44 @@ QtObject {
     readonly property color mauve: "#cba6f7"
     readonly property color rosewater: "#f5e0dc"
 
-    // Single accent used throughout the bar/dock -- change this to switch
-    // the whole setup's accent color (e.g. lavender vs peach) in one place.
-    readonly property color accent: rosewater
+    // name -> color for looking up accent-state.json's "accent" field.
+    // Only covers the named accent-ish colors, not structural ones like
+    // base/surface/text.
+    readonly property var accentPalette: ({
+        rosewater: rosewater,
+        lavender: lavender,
+        blue: blue,
+        teal: teal,
+        green: green,
+        yellow: yellow,
+        peach: peach,
+        red: red,
+        mauve: mauve
+    })
+
+    // accent-state.json is written externally (e.g. scripts/wallpaper-swap.sh)
+    // and parsed here via FileView's JsonAdapter. watchChanges doesn't
+    // reliably auto-detect external writes on this system (confirmed: the
+    // fs watch just never fires, though FileView.reload() works fine), so
+    // the writer calls the "theme"/reloadAccent IPC target (see shell.qml)
+    // to force a re-read instead of relying on it live.
+    property FileView accentStateFile: FileView {
+        path: Quickshell.shellPath("accent-state.json")
+        JsonAdapter {
+            id: accentState
+            property string accent: "rosewater"
+        }
+    }
+
+    // Single accent used throughout the bar/dock, re-derived whenever
+    // accentState.accent changes. The Behavior means every binding using
+    // Theme.accent animates to the new color live, no reload needed. Falls
+    // back to rosewater for an unknown/missing name.
+    property color accent: accentPalette[accentState.accent] !== undefined
+        ? accentPalette[accentState.accent] : rosewater
+    Behavior on accent {
+        ColorAnimation { duration: animSlow; easing.type: easeOutCubic }
+    }
 
     function alpha(c, a) {
         return Qt.rgba(c.r, c.g, c.b, a);
@@ -45,7 +84,7 @@ QtObject {
     readonly property string fontFamily: "Inter"
     readonly property string iconFontFamily: "Symbols Nerd Font"
 
-    readonly property int barHeight: 34
+    readonly property int barHeight: 32
     readonly property int radius: 8
     readonly property int pillPadding: 9
     // Extra vertical room below the visible bar, reserved in the panel
@@ -67,6 +106,9 @@ QtObject {
     // Dock
     readonly property int dockIconSize: 44
     readonly property int dockIconSpacing: 10
+    // Slot width of the divider between apps and the launcher/utility
+    // section (the drawn line itself is thinner, centered in this).
+    readonly property int dockSeparatorWidth: 6
     readonly property real dockMaxScale: 1.7
     readonly property int dockInfluenceRadius: 92
     readonly property int dockMarginBottom: 10
@@ -90,6 +132,14 @@ QtObject {
     readonly property int expoWorkspaceSpacing: 32
     readonly property int expoWorkspacePadding: 14
     readonly property real expoScrimAlpha: 0.55
+
+    // Desklets (background-layer system info tiles, top-left under the bar)
+    readonly property int deskletWidth: 168
+    readonly property int deskletSpacing: 8
+    readonly property int deskletPadding: 10
+    readonly property int deskletGraphHeight: 26
+    // Gap between the bar's bottom edge and the first tile.
+    readonly property int deskletTopGap: 10
 
     // Now-playing widgets flanking the center clock. Art and visualizer are
     // the same size so the cluster stays visually symmetric around the clock.

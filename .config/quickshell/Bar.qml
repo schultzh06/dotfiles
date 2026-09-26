@@ -49,8 +49,13 @@ Item {
 
     RowLayout {
         anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
-        spacing: 6
+        spacing: 4
         Modules.Workspaces { screenName: bar.screenName }
+        RowLayout {
+            spacing: 4
+            Modules.ExitNode {}
+            Modules.ProtonVpn {}
+        }
         Modules.WindowTitle { screenName: bar.screenName }
         Modules.Tray { Layout.leftMargin: 6 }
     }

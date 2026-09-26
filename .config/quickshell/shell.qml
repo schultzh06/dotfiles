@@ -12,6 +12,16 @@ ShellRoot {
         function toggle(): string { ExpoState.toggle(); return "ok"; }
     }
 
+    IpcHandler {
+        // watchChanges on Theme.accentStateFile doesn't reliably auto-detect
+        // external writes on this system (confirmed: reload() works, the
+        // filesystem watch just never fires) -- scripts/wallpaper-swap.sh
+        // calls this explicitly after writing accent-state.json instead of
+        // relying on it.
+        target: "theme"
+        function reloadAccent(): string { Theme.accentStateFile.reload(); return "ok"; }
+    }
+
     Variants {
         model: Quickshell.screens
         PanelWindow {
@@ -26,6 +36,46 @@ ShellRoot {
             Bar {
                 id: bar
                 anchors { top: parent.top; left: parent.left; right: parent.right }
+                screen: modelData
+            }
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            anchors { top: true; left: true }
+            // margins below pushes the whole surface clear of the bar and
+            // screen edge -- implicit size only needs to fit the content
+            // itself, not that offset.
+            implicitWidth: desklets.implicitWidth
+            implicitHeight: desklets.implicitHeight
+            exclusiveZone: 0
+            color: "transparent"
+            // Sits behind normal windows (Hyprland stacks Top above
+            // regular toplevels, which are above Bottom) so a window over
+            // this area occludes it for free -- no overlap polling like
+            // Dock needs. Native PanelWindow property, not the
+            // WlrLayershell attached one: see shell.qml's Expo block for
+            // why that attached-property route is being avoided here.
+            aboveWindows: false
+            focusable: false
+            // Empty region: always fully click-through. There's nothing
+            // to interact with, and this must never steal a click meant
+            // for the desktop/wallpaper beneath it.
+            mask: Region {}
+            // exclusiveZone 0 (not -1) already auto-places this surface
+            // clear of the bar's own 34px exclusive zone -- margins.top
+            // only needs the extra breathing room on top of that, not
+            // Theme.barHeight again (that double-counted it, pushing the
+            // stack much further down than intended).
+            margins { top: Theme.deskletTopGap; left: 10 }
+
+            Desklets {
+                id: desklets
+                anchors.fill: parent
                 screen: modelData
             }
         }
@@ -91,7 +141,8 @@ ShellRoot {
             // second attempt. An exclusive keyboard grab on a layer-shell
             // surface interacting badly with focus changes elsewhere is a
             // known-risky combination; not worth it for a convenience key.
-            // See Expo.qml for the matching revert of the Escape handler.
+            // (Escape-to-close now lives in Expo.qml's Keys handler instead,
+            // on the OnDemand focus below -- no special grab needed.)
             //
             // OnDemand (for the number-key-to-workspace shortcut) is a
             // different mode, not a retry of the same one -- it plays by

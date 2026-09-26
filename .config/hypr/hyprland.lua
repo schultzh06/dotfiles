@@ -12,7 +12,7 @@ hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd([[grim - | wl-copy]]))
 -- See https://wiki.hypr.land/Configuring/Basics/Monitors/
 
 hl.monitor({ output = "DP-2", mode = "1920x1080@120", position = "0x0", scale = 1 })
-hl.monitor({ output = "eDP-1", mode = "preferred", position = "1920x0", scale = 1.67 })
+hl.monitor({ output = "eDP-1", mode = "preferred", position = "1920x0", scale = 1.67})
 
 ---------------------
 ---- MY PROGRAMS ----
@@ -29,9 +29,24 @@ local menu        = "pkill wofi || wofi --show drun"
 
 hl.on("hyprland.start", function ()
     local fetchMonitor = hl.get_monitor("DP-2") and "DP-2" or "eDP-1"
-    hl.exec_cmd(terminal .. [[ -e sh -c 'fastfetch; exec zsh']], { monitor = fetchMonitor })
+    -- --class fastfetch-float is what the "fastfetch-startup" window rule
+    -- below matches on, to float/center it and route it straight into
+    -- special:magic (silently, so it never actually shows on ws1 for a
+    -- frame before getting moved). Size is requested here in actual
+    -- terminal cells (kitty's own -o override), not as a Hyprland window
+    -- rule size (which only knows pixels/percent of monitor, not cells).
+    -- remember_window_size=no is required for that override to actually
+    -- take effect -- kitty's default (yes) reuses the last OS window's
+    -- remembered pixel size instead, silently ignoring initial_window_*
+    -- on any launch after the first (confirmed: without this, requesting
+    -- 32c tall repeatedly still produced the previous run's height).
+    -- --directory ~ pins the working dir explicitly (kitty does its own
+    -- tilde-expansion for this flag) -- otherwise it inherits whatever
+    -- cwd Hyprland itself started with, not necessarily $HOME.
+    hl.exec_cmd(terminal .. [[ --class fastfetch-float --directory ~ -o remember_window_size=no -o initial_window_width=105c -o initial_window_height=32c -e sh -c 'fastfetch; exec zsh']], { monitor = fetchMonitor })
     hl.exec_cmd("gnome-keyring-daemon --start --components=pkcs11,secrets,ssh")
     hl.exec_cmd("qs")
+    hl.exec_cmd("clipse -listen")  -- clipboard history daemon (SUPER+SHIFT+V opens it)
     hl.exec_cmd("hyprpm reload -n")
 end)
 
@@ -72,26 +87,31 @@ hl.env("VISUAL", "nvim")
 ---- LOOK AND FEEL ----
 -----------------------
 
--- Reads Theme.qml's `accent` color so the active/inactive border color
--- here doesn't have to be kept in sync by hand with the quickshell bar/dock
--- accent -- see ~/.config/quickshell/Theme.qml. `accent` is usually a bare
--- reference to one of the named palette colors (e.g. "accent: peach"), so
--- this resolves that name to its hex; falls back to lavender if the file
--- is missing or the format ever changes underneath this.
+-- Reads the quickshell bar/dock's active accent color so the border color
+-- here doesn't have to be kept in sync by hand. Theme.qml no longer holds a
+-- static `accent` color: it derives one at runtime from `accent-state.json`
+-- (an `{"accent": "<name>"}` file written by e.g. scripts/wallpaper-swap.sh)
+-- looked up against a name -> color table. So this reads the active name
+-- from accent-state.json, then resolves it against Theme.qml's named color
+-- properties (e.g. `property color peach: "#hex"`). Falls back to lavender
+-- if either file is missing or the format ever changes underneath this.
 local function read_quickshell_accent()
-    local path = os.getenv("HOME") .. "/.config/quickshell/Theme.qml"
-    local f = io.open(path, "r")
-    if not f then return nil end
-    local content = f:read("*a")
-    f:close()
+    local qsDir = os.getenv("HOME") .. "/.config/quickshell/"
 
-    local hex = content:match('property%s+color%s+accent%s*:%s*"#(%x+)"')
-    if hex then return hex end
+    local stateFile = io.open(qsDir .. "accent-state.json", "r")
+    if not stateFile then return nil end
+    local stateContent = stateFile:read("*a")
+    stateFile:close()
 
-    local ref = content:match('property%s+color%s+accent%s*:%s*([%a][%w]*)')
-    if not ref then return nil end
+    local name = stateContent:match('"accent"%s*:%s*"([%a][%w]*)"')
+    if not name then return nil end
 
-    return content:match('property%s+color%s+' .. ref .. '%s*:%s*"#(%x+)"')
+    local themeFile = io.open(qsDir .. "Theme.qml", "r")
+    if not themeFile then return nil end
+    local themeContent = themeFile:read("*a")
+    themeFile:close()
+
+    return themeContent:match('property%s+color%s+' .. name .. '%s*:%s*"#(%x+)"')
 end
 
 -- Blends a hex color toward white by `amount` (0-1) -- used to make the
@@ -308,13 +328,14 @@ local mainMod = "SUPER" -- Sets "Windows" key as main modifier
 
 -- Example binds, see https://wiki.hypr.land/Configuring/Basics/Binds/ for more
 hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))
-hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.exec_cmd(terminal .. " --class kitty-float"))
+hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.exec_cmd(terminal .. " --class kitty-float -o remember_window_size=no -o initial_window_width=105c -o initial_window_height=32c"))
 local closeWindowBind = hl.bind(mainMod .. " + C", hl.dsp.window.close())
 -- closeWindowBind:set_enabled(false)
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
 hl.bind(mainMod .. " + Escape", hl.dsp.exec_cmd("pkill wlogout || wlogout"))
-hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(terminal .. " --class yazi-float -e yazi"))
+hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(terminal .. " --class yazi-float -o remember_window_size=no -o initial_window_width=105c -o initial_window_height=32c -e yazi"))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
+hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd(terminal .. " --class clipse-float -o remember_window_size=no -o initial_window_width=80c -o initial_window_height=28c -e clipse"))
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + S", hl.dsp.layout("togglesplit"))    -- dwindle only
@@ -453,6 +474,7 @@ local floaters = {
     "^(mpv)$",
     "^(kitty-float)$",
     "^(yazi-float)$",
+    "^(clipse-float)$",
     "^(org.pulseaudio.pavucontrol)$",
     "^(nm-connection-editor)$",
     "^(blueman-manager)$",
@@ -467,6 +489,32 @@ for _, c in ipairs(floaters) do
     center = true,
   })
 end
+
+-- Startup fastfetch terminal: floats, centered, sized in the exec_cmd call
+-- above (kitty's own cell-based -o override, not a pixel/percent window
+-- rule), and tucked into the existing special:magic scratchpad (see
+-- mainMod+Z) rather than landing on ws1 -- "silent" moves it there
+-- without switching your active workspace to follow it.
+hl.window_rule({
+    name  = "fastfetch-startup",
+    match = { class = "^(fastfetch-float)$" },
+
+    float     = true,
+    center    = true,
+    workspace = "special:magic silent",
+})
+
+-- Bitwarden's Brave popup (its extension ID: nngceckbapebfimnlniiiahkandclblb)
+-- opens as its own app-style window for sign-in/unlock. Without this it
+-- tiles like a normal Brave window instead of floating like a real popup.
+hl.window_rule({
+    name  = "float-bitwarden-popup",
+    match = { class = "^(brave-nngceckbapebfimnlniiiahkandclblb(__popup_index\\.html)?-Default)$" },
+
+    float  = true,
+    center = true,
+    size   = "520 650",
+})
 
 hl.on("config.reloaded", function()
   hl.config({

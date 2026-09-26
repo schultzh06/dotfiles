@@ -15,11 +15,11 @@ QtObject {
     // ~/.config/hypr/hyprland.lua's "yazi-float" floating-window rule and
     // the mod+E keybind it mirrors).
     readonly property var defaultPinnedApps: [
-        { id: "kitty" },
+        { id: "kitty", matchClass: "kitty", name: "Kitty", icon: "terminal", exec: ["kitty", "--class", "kitty-float", "-o", "remember_window_size=no", "-o", "initial_window_width=105c", "-o", "initial_window_height=32c"] },
         { id: "brave-browser" },
         { id: "code" },
         { id: "com.anthropic.Claude" },
-        { id: "yazi", matchClass: "yazi-float", name: "Yazi", icon: "system-file-manager", exec: ["kitty", "--class", "yazi-float", "-e", "yazi"], alwaysNew: true },
+        { id: "yazi", matchClass: "yazi-float", name: "Yazi", icon: "system-file-manager", exec: ["kitty", "--class", "yazi-float", "-o", "remember_window_size=no", "-o", "initial_window_width=105c", "-o", "initial_window_height=32c", "-e", "yazi"], alwaysNew: true },
         { id: "obsidian" }
     ]
     property var pinnedApps: defaultPinnedApps

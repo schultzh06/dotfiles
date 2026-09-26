@@ -165,7 +165,8 @@ Item {
         var pt = mouseArea.mapToItem(iconRow, x, y);
         for (var i = 0; i < iconRepeater.count; i++) {
             var candidate = iconRepeater.itemAt(i);
-            if (candidate && pt.x >= candidate.x && pt.x < candidate.x + candidate.width) return i;
+            if (candidate && pt.x >= candidate.x && pt.x < candidate.x + candidate.width)
+                return candidate.entry && candidate.entry.isSeparator ? -1 : i;
         }
         return -1;
     }
@@ -188,8 +189,11 @@ Item {
 
     // Some windows share a class with others that conceptually belong to a
     // different group, or vice versa:
-    // - "kitty-float" (mod+shift+Q, a plain floating terminal) should just
-    //   fold into the regular kitty group, not get its own icon.
+    // - "kitty-float" (mod+shift+Q, a plain floating terminal) and
+    //   "fastfetch-float" (the startup fastfetch scratchpad terminal --
+    //   see hyprland.lua's hyprland.start handler) should just fold into
+    //   the regular kitty group, not get their own icon -- they're still
+    //   just a kitty window as far as the dock is concerned.
     // - Yazi run inside any kitty variant sets its window title to
     //   "Yazi: <path>" regardless of class -- catch that and group it with
     //   the dedicated Yazi entry even when it wasn't launched via the
@@ -198,7 +202,12 @@ Item {
         var c = (rawClass || "").toLowerCase();
         var isYazi = title && /^yazi:/i.test(title);
         if (isYazi && (c === "kitty" || c === "kitty-float" || c === "yazi-float")) return "yazi-float";
-        if (c === "kitty-float") return "kitty";
+        if (c === "kitty-float" || c === "fastfetch-float") return "kitty";
+        // Bitwarden's Brave extension window: the dock pin launches it via
+        // --app=chrome-extension://.../popup/index.html (which gets its own
+        // URL-derived class), while the extension's own pop-out uses the
+        // plain extension-ID class. Fold both into one group.
+        if (c.indexOf("brave-nngceckbapebfimnlniiiahkandclblb") === 0) return "brave-nngceckbapebfimnlniiiahkandclblb-default";
         return c;
     }
 
@@ -218,14 +227,18 @@ Item {
 
         var pinnedApps = DockPins.pinnedApps;
         var entries = [];
-        // Always-first, permanent launcher icon -- not a real app, never
+        // Pins marked `trailing` (e.g. the clipboard) go in the utility
+        // section after the separator, next to the launcher, instead of
+        // with the regular apps.
+        var trailing = [];
+        // Permanent launcher icon (last slot, after the utility pins) -- not a real app, never
         // has toplevels, so it rides the existing DockIcon/click machinery
         // for free (running is always false, so primaryAction() already
         // falls through to launchNew(), which already knows how to run
         // execCommand). isLauncher just tells the click handler and the
         // context menu to leave it alone. Reuses the exact toggle command
         // hyprland.lua's own menu keybind uses, so behavior matches.
-        entries.push({
+        var launcher = {
             pinned: false,
             pinId: null,
             isLauncher: true,
@@ -236,7 +249,7 @@ Item {
             execCommand: ["sh", "-c", "pkill wofi || wofi --show drun"],
             alwaysNew: true,
             toplevels: []
-        });
+        };
         var used = {};
         for (var p = 0; p < pinnedApps.length; p++) {
             var pd = pinnedApps[p];
@@ -247,12 +260,13 @@ Item {
                 var wmClass = entry && entry.startupClass ? entry.startupClass.toLowerCase() : "";
                 if (k === matchKey || (wmClass && k === wmClass)) { actualKey = k; break; }
             }
-            entries.push({
+            (pd.trailing ? trailing : entries).push({
                 pinned: true,
                 pinId: pd.id,
                 desktopEntry: entry,
                 name: pd.name || (entry ? entry.name : pd.id),
                 icon: pd.icon || (entry ? entry.icon : ""),
+                glyph: pd.glyph || "",
                 appIdKey: actualKey || matchKey,
                 execCommand: pd.exec || null,
                 alwaysNew: pd.alwaysNew === true,
@@ -275,6 +289,12 @@ Item {
                 toplevels: running[k2]
             });
         }
+        // Not an app -- a thin divider slot DockIcon renders as a line.
+        // Never hoverable/clickable (iconIndexAt skips it) and never
+        // magnified (see magnifyFor/slotWidth).
+        entries.push({ isSeparator: true, pinned: false, pinId: null, name: "", icon: "", appIdKey: "__separator__", toplevels: [] });
+        entries = entries.concat(trailing);
+        entries.push(launcher);
         // Cheap identity-based signature: toplevel objects are the same
         // long-lived HyprlandToplevel instances across calls (Hyprland
         // doesn't recreate them), so their default toString() is stable
@@ -284,7 +304,7 @@ Item {
         var sigParts = [];
         for (var e = 0; e < entries.length; e++) {
             var en = entries[e];
-            sigParts.push(en.appIdKey + "|" + en.pinned + "|" + en.icon + "|" + en.name + "|" + en.toplevels.join(","));
+            sigParts.push(en.appIdKey + "|" + en.pinned + "|" + en.icon + "|" + (en.glyph || "") + "|" + en.name + "|" + en.toplevels.join(","));
         }
         var signature = sigParts.join(";;");
         if (signature === root._entriesSignature) return;
@@ -359,15 +379,43 @@ Item {
     // the full budget, i.e. still reaches Theme.dockMaxScale exactly.
     readonly property real magnifyBudget: Theme.dockIconSize * (Theme.dockMaxScale - 1)
 
+    // Resting width of one slot: icons are dockIconSize, the separator is
+    // its own narrower fixed width and never magnifies.
+    function slotWidth(entry) {
+        return entry && entry.isSeparator ? Theme.dockSeparatorWidth : Theme.dockIconSize;
+    }
+
+    // Each slot's resting center (iconRow coordinates), accumulated rather
+    // than i * (iconSize + spacing) since slots aren't all the same width.
+    readonly property var restCenters: {
+        var centers = [];
+        var x = 0;
+        for (var i = 0; i < dockEntries.length; i++) {
+            var w = root.slotWidth(dockEntries[i]);
+            centers.push(x + w / 2);
+            x += w + Theme.dockIconSpacing;
+        }
+        return centers;
+    }
+
+    // Resting width of the whole row (all slots plus the gaps between).
+    readonly property real restRowWidth: {
+        var n = dockEntries.length;
+        var total = Math.max(0, n - 1) * Theme.dockIconSpacing;
+        for (var i = 0; i < n; i++) total += root.slotWidth(dockEntries[i]);
+        return total;
+    }
+
     function magnifyFor(index) {
+        if (dockEntries[index] && dockEntries[index].isSeparator) return 1.0;
         if (index === root.contextMenuIndex) return Theme.dockMaxScale;
         if (root.trackMouseX < 0) return 1.0;
         var n = dockEntries.length;
         var weight = 0;
         var sumWeights = 0;
         for (var i = 0; i < n; i++) {
-            var restCenter = i * (Theme.dockIconSize + Theme.dockIconSpacing) + Theme.dockIconSize / 2;
-            var w = root.influenceWeight(Math.abs(root.trackMouseX - restCenter));
+            if (dockEntries[i].isSeparator) continue;
+            var w = root.influenceWeight(Math.abs(root.trackMouseX - root.restCenters[i]));
             if (i === index) weight = w;
             sumWeights += w;
         }
@@ -378,10 +426,7 @@ Item {
     // Constant by construction: resting row width plus the one fixed
     // growth budget above, regardless of where (or whether) the cursor is
     // hovering -- see magnifyFor().
-    readonly property real hoveredRowWidth: {
-        var n = dockEntries.length;
-        return n * Theme.dockIconSize + Math.max(0, n - 1) * Theme.dockIconSpacing + root.magnifyBudget;
-    }
+    readonly property real hoveredRowWidth: root.restRowWidth + root.magnifyBudget
 
     Timer {
         interval: 400
@@ -401,8 +446,7 @@ Item {
         onTriggered: { Hyprland.refreshToplevels(); root.updateOverlap(); root.rebuildEntries(); }
     }
 
-    readonly property int restWidth: Math.max(Theme.dockIconSize, dockEntries.length * Theme.dockIconSize
-        + Math.max(0, dockEntries.length - 1) * Theme.dockIconSpacing) + Theme.dockPadding * 2
+    readonly property int restWidth: Math.max(Theme.dockIconSize, root.restRowWidth) + Theme.dockPadding * 2
     // Fixed height sized for icons at their *resting* size only -- never
     // changes, so the background pill only ever moves (show/hide), never
     // resizes. Magnified icons overflow past its top edge, macOS-style,

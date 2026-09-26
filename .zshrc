@@ -55,6 +55,7 @@ alias dotfiles='git --git-dir=$HOME/.dotfiles/ --work-tree=$HOME'
 
 # ---- custom ----
 
+# bt browser function with bluetoothctl
 bt() {
   local mac
   case "$1" in
@@ -78,6 +79,44 @@ bt() {
       [ -n "$mac" ] && bluetoothctl connect "$mac"
       ;;
   esac
+}
+
+# kill switch rules for the exit node: add|del
+_tsx_fw() {
+  local rule cmd
+  local -a r
+  local -a rules=(
+    "iptables  OUTPUT ! -o tailscale0 -m mark ! --mark 0x80000/0xff0000 -m addrtype ! --dst-type LOCAL -j REJECT"
+    "ip6tables OUTPUT ! -o tailscale0 -m mark ! --mark 0x80000/0xff0000 -m addrtype ! --dst-type LOCAL -j REJECT"
+    "iptables  OUTPUT -p udp --dport 67 -j ACCEPT"   # DHCP renewals
+    "ip6tables OUTPUT -d fe80::/10 -j ACCEPT"        # IPv6 link-local (neighbor discovery)
+    "ip6tables OUTPUT -d ff02::/16 -j ACCEPT"        # IPv6 link-scope multicast (RS/RA, DHCPv6)
+  )
+  for rule in $rules; do
+    r=( ${=rule} )               # split the string into words
+    cmd=$r[1]; r=( $r[2,-1] )
+    if [[ $1 == add ]]; then
+      sudo $cmd -C $r 2>/dev/null || sudo $cmd -I $r
+    else
+      while sudo $cmd -D $r 2>/dev/null; do :; done
+    fi
+  done
+}
+
+tsx() {
+  ip link show proton &>/dev/null && { echo "proton is up; run: sudo wg-quick down proton"; return 1; }
+  local node=ts-exit
+  if tailscale status --json | jq -e '.ExitNodeStatus' >/dev/null 2>&1; then
+    tailscale set --exit-node= && _tsx_fw del && echo "exit node: off"
+  else
+    _tsx_fw add
+    if tailscale set --exit-node="$node"; then
+      echo "exit node: $node (kill switch on)"
+    else
+      _tsx_fw del; echo "failed to set exit node; kill switch removed"; return 1
+    fi
+  fi
+  printf 'public IP: '; curl -s --max-time 5 https://ifconfig.me; echo
 }
 
 # ---- node ----
@@ -113,3 +152,15 @@ case ":$PATH:" in
   *) export PATH="$PNPM_HOME/bin:$PATH" ;;
 esac
 # pnpm end
+
+# go
+
+export GOPATH="$HOME/go"
+case ":$PATH:" in
+    *":$GOPATH/bin:"*) ;;
+    *) export PATH="$PATH:$GOPATH/bin" ;;
+esac
+
+# go end
+
+setopt interactivecomments

@@ -48,8 +48,11 @@ PopupWindow {
     // its comment), this is fine to vary with content: it only affects
     // what's drawn inside the fixed-size surface, not where that surface
     // gets positioned.
-    readonly property int contentWidth: Math.max(1, toplevels.length) * thumbWidth
-        + Math.max(0, toplevels.length - 1) * cardSpacing + cardPadding * 2
+    readonly property int contentWidth: Math.min(implicitWidth, rowWidth + cardPadding * 2)
+    // Full width of every card side by side; anything past maxSizedCards
+    // overflows the box and is reached by scrolling the Flickable below.
+    readonly property int rowWidth: Math.max(1, toplevels.length) * thumbWidth
+        + Math.max(0, toplevels.length - 1) * cardSpacing
     readonly property int contentHeight: thumbHeight + 36 + cardPadding * 2
 
     visible: entry !== null && anchorItem !== null
@@ -103,102 +106,142 @@ PopupWindow {
         }
     }
 
-    Row {
+    Flickable {
+        id: strip
         anchors.centerIn: parent
-        spacing: popup.cardSpacing
+        width: popup.contentWidth - popup.cardPadding * 2
+        height: popup.contentHeight - popup.cardPadding * 2
+        contentWidth: popup.rowWidth
+        contentHeight: height
+        flickableDirection: Flickable.HorizontalFlick
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
 
-        Repeater {
-            model: popup.toplevels
-            delegate: Column {
-                id: card
-                required property var modelData
-                spacing: 4
+        // Start from the first window each time the preview switches apps.
+        Connections {
+            target: popup
+            function onEntryChanged() { strip.contentX = 0; }
+        }
 
-                Item {
-                    width: popup.thumbWidth
-                    height: popup.thumbHeight
+        // Plain vertical mouse wheels scroll the strip sideways (Flickable
+        // alone only reacts to horizontal wheel/touchpad deltas here).
+        WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: function (event) {
+                var d = event.angleDelta.x !== 0 ? event.angleDelta.x : event.angleDelta.y;
+                var maxX = Math.max(0, strip.contentWidth - strip.width);
+                strip.contentX = Math.max(0, Math.min(maxX, strip.contentX - d));
+            }
+        }
 
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 6
-                        clip: true
-                        color: Theme.surface0
+        Row {
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: popup.cardSpacing
 
-                        ScreencopyView {
-                            id: shot
-                            visible: hasContent
-                            captureSource: card.modelData.wayland || null
-                            live: true
-                            // Render near the window's actual resolution and
-                            // let `layer.smooth` do one properly-filtered
-                            // downscale to fit the thumbnail box, instead of
-                            // asking ScreencopyView to render directly at the
-                            // tiny target size: its own internal minification
-                            // of a live (per-frame-updated) texture isn't
-                            // mipmapped -- expensive to regenerate every
-                            // frame -- so shrinking it directly produced
-                            // genuinely aliased/blocky text, not a soft blur.
-                            // constraintSize doesn't help here regardless: it
-                            // only ever constrained *implicit* size, which
-                            // this was already overriding via anchors.fill.
-                            width: hasContent ? sourceSize.width : popup.thumbWidth
-                            height: hasContent ? sourceSize.height : popup.thumbHeight
-                            scale: hasContent
-                                ? Math.min(popup.thumbWidth / sourceSize.width, popup.thumbHeight / sourceSize.height)
-                                : 1
-                            transformOrigin: Item.TopLeft
-                            layer.enabled: true
-                            layer.smooth: true
+            Repeater {
+                model: popup.toplevels
+                delegate: Column {
+                    id: card
+                    required property var modelData
+                    spacing: 4
+
+                    Item {
+                        width: popup.thumbWidth
+                        height: popup.thumbHeight
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 6
+                            clip: true
+                            color: Theme.surface0
+
+                            ScreencopyView {
+                                id: shot
+                                visible: hasContent
+                                captureSource: card.modelData.wayland || null
+                                live: true
+                                // Render near the window's actual resolution and
+                                // let `layer.smooth` do one properly-filtered
+                                // downscale to fit the thumbnail box, instead of
+                                // asking ScreencopyView to render directly at the
+                                // tiny target size: its own internal minification
+                                // of a live (per-frame-updated) texture isn't
+                                // mipmapped -- expensive to regenerate every
+                                // frame -- so shrinking it directly produced
+                                // genuinely aliased/blocky text, not a soft blur.
+                                // constraintSize doesn't help here regardless: it
+                                // only ever constrained *implicit* size, which
+                                // this was already overriding via anchors.fill.
+                                width: hasContent ? sourceSize.width : popup.thumbWidth
+                                height: hasContent ? sourceSize.height : popup.thumbHeight
+                                scale: hasContent
+                                    ? Math.min(popup.thumbWidth / sourceSize.width, popup.thumbHeight / sourceSize.height)
+                                    : 1
+                                transformOrigin: Item.TopLeft
+                                layer.enabled: true
+                                layer.smooth: true
+                            }
+
+                            Text {
+                                visible: !shot.hasContent
+                                anchors.centerIn: parent
+                                text: (card.modelData.title || "?").charAt(0).toUpperCase()
+                                color: Theme.subtext1
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 28
+                                font.bold: true
+                            }
                         }
 
-                        Text {
-                            visible: !shot.hasContent
-                            anchors.centerIn: parent
-                            text: (card.modelData.title || "?").charAt(0).toUpperCase()
-                            color: Theme.subtext1
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 28
-                            font.bold: true
+                        // Separate, unclipped sibling drawn after the thumbnail
+                        // -- a border on the same Rectangle as the live capture
+                        // gets painted over by it (children paint on top of
+                        // their parent's own border), which hid the border
+                        // under the thumbnail instead of framing it.
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 6
+                            color: "transparent"
+                            border.width: cardMouse.containsMouse ? 1 : 0
+                            border.color: Theme.accent
+                        }
+
+                        MouseArea {
+                            id: cardMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onEntered: popup.dockRoot.notePreviewHover(true)
+                            onExited: popup.dockRoot.notePreviewHover(false)
+                            onClicked: {
+                                if (card.modelData.wayland) card.modelData.wayland.activate();
+                                popup.dockRoot.closePreview();
+                            }
                         }
                     }
 
-                    // Separate, unclipped sibling drawn after the thumbnail
-                    // -- a border on the same Rectangle as the live capture
-                    // gets painted over by it (children paint on top of
-                    // their parent's own border), which hid the border
-                    // under the thumbnail instead of framing it.
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 6
-                        color: "transparent"
-                        border.width: cardMouse.containsMouse ? 1 : 0
-                        border.color: Theme.accent
+                    Text {
+                        width: popup.thumbWidth
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
+                        text: card.modelData.title || "(untitled)"
+                        color: Theme.subtext0
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 10
                     }
-
-                    MouseArea {
-                        id: cardMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onEntered: popup.dockRoot.notePreviewHover(true)
-                        onExited: popup.dockRoot.notePreviewHover(false)
-                        onClicked: {
-                            if (card.modelData.wayland) card.modelData.wayland.activate();
-                            popup.dockRoot.closePreview();
-                        }
-                    }
-                }
-
-                Text {
-                    width: popup.thumbWidth
-                    horizontalAlignment: Text.AlignHCenter
-                    elide: Text.ElideRight
-                    text: card.modelData.title || "(untitled)"
-                    color: Theme.subtext0
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 10
                 }
             }
         }
+    }
+
+    // Scroll position indicator, only when there's more than fits.
+    Rectangle {
+        visible: strip.contentWidth > strip.width
+        x: strip.x + strip.visibleArea.xPosition * strip.width
+        y: bg.y + bg.height - popup.cardPadding / 2 - height / 2
+        width: strip.visibleArea.widthRatio * strip.width
+        height: 3
+        radius: 1.5
+        color: Theme.alpha(Theme.accent, 0.6)
     }
 }

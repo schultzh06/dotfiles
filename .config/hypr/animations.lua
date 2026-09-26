@@ -40,8 +40,12 @@ hl.animation({ leaf = "fadeDim",    enabled = true, speed = 3.0, bezier = "easeO
 hl.animation({ leaf = "layers",        enabled = true, speed = 3.5, spring = "snappy", style = "slide" })
 hl.animation({ leaf = "layersIn",      enabled = true, speed = 3.5, spring = "easy", style = "slide" })
 hl.animation({ leaf = "layersOut",     enabled = true, speed = 1.8, bezier = "almostLinear", style = "fade" })
-hl.animation({ leaf = "fadeLayersIn",  enabled = true, speed = 2.0, bezier = "almostLinear" })
-hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 1.4, bezier = "almostLinear" })
+-- Slowed down for hyprpaper's wallpaper blend (scripts/wallpaper-swap.sh) --
+-- also covers wlogout/expo/screenshot-selection, the other layers using
+-- animation = "fade" (layerrule's animation param only picks between
+-- Hyprland's fixed slide/fade/popin categories, no per-rule custom speed).
+hl.animation({ leaf = "fadeLayersIn",  enabled = true, speed = 2.5, bezier = "almostLinear" })
+hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 2.5, bezier = "almostLinear" })
 
 -- ══ Borders ══════════════════════════════════════════════════════
 hl.animation({ leaf = "border",      enabled = true, speed = 6, bezier = "easeOutExpo" })
@@ -53,6 +57,12 @@ hl.animation({ leaf = "borderangle", enabled = false })
 
 -- ══ Misc ═════════════════════════════════════════════════════════
 hl.animation({ leaf = "zoomFactor", enabled = true, speed = 7, spring = "easy" })
+
+hl.layer_rule({
+    name      = "hyprpaper-blend",
+    match     = { namespace = "hyprpaper" },
+    animation = "fade",
+})
 
 hl.layer_rule({
     name      = "wlogout-no-bounce",
@@ -70,5 +80,11 @@ hl.layer_rule({
     name      = "wofi-slide-out",
     match     = { namespace = "wofi" },
     animation = "slide",
+})
+
+hl.layer_rule({
+    name      = "screenshot-selection-fade",
+    match     = { namespace = "selection" },
+    animation = "fade",
 })
 
