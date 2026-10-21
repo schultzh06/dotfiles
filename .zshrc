@@ -46,7 +46,6 @@ zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
 
 # ---- aliases ----
 alias grep='grep --color=auto'
-alias larp='tmuxinator start larp'
 alias ls='eza --group-directories-first --icons=auto'
 alias ll='eza -lah --group-directories-first --icons=auto --git'
 alias lt='eza --tree --level=2 --icons=auto'

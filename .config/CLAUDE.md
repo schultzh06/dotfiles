@@ -43,11 +43,11 @@ Wayfire gotchas:
 ## Look-alike configs (follow the quickshell-flat panel style)
 
 Flat `surface0` "pills" with a colored underline/edge, Mocha palette, the live accent:
-- `tmux/flat.conf` (sourced from `~/.tmux.conf`) + `tmux/accent.sh` (re-run on client focus/attach).
+- `tmux/flat.conf` (theme, sourced from `~/.tmux.conf`, which holds the keybinds) + `tmux/accent.sh` (re-run on client focus/attach; also sets the thumbs hint color). `tmux/keys.sh` is the `prefix ?` fuzzy keybind picker (Enter replays the key with `send-keys -K`). Plugins via TPM in `~/.tmux/plugins/` (not tracked): vim-tmux-navigator, resurrect, yank, sessionx, thumbs, open, extrakto. **tmux-thumbs carries a local patch** (`src/view.rs`: dim overlay0 backdrop) and is built with `cargo build --release --target-dir=target` in its folder.
 - `~/.claude/statusline.sh` — Claude Code statusline.
 - `kitty/` — `mocha.conf` colors, `background_opacity 0.9`; `wayfire-profile.py` (via `geninclude`) adds flat-profile-only padding.
 - Also themed: `mako`, `wofi`, `wlogout`, `btop`, `cava`, `yazi`, `zathura`, `fastfetch`, `starship*.toml`, `gtk-3.0/4.0`, `nvim`.
 
 ## Dotfiles repo
 
-Bare repo at `~/.dotfiles` with the work tree at `~` (remote `git@github.com:schultzh06/dotfiles.git`), used through the zsh alias `dotfiles` (`git --git-dir=$HOME/.dotfiles/ --work-tree=$HOME`). Its `~/README.md` still describes the older Hyprland-only setup. The user commits and pushes themselves — don't commit to it unless asked. Don't create nested git repos inside tracked folders (e.g. as a pre-refactor snapshot): `dotfiles add` would then store a broken pointer instead of the files.
+Bare repo at `~/.dotfiles` with the work tree at `~` (remote `git@github.com:schultzh06/dotfiles.git`), used through the zsh alias `dotfiles` (`git --git-dir=$HOME/.dotfiles/ --work-tree=$HOME`). `~/README.md` describes the setup for the repo — keep it in sync when adding major pieces. The user commits and pushes themselves — don't commit to it unless asked. Don't create nested git repos inside tracked folders (e.g. as a pre-refactor snapshot): `dotfiles add` would then store a broken pointer instead of the files.

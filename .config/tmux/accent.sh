@@ -29,6 +29,7 @@ tmux set -g @accent "#$hex" \; \
      set -g @accent_tile "$(tint 18)" \; \
      set -g @accent_hover "$(tint 32)" \; \
      set -g pane-active-border-style "fg=#$hex" \; \
-     set -g clock-mode-colour "#$hex"
+     set -g clock-mode-colour "#$hex" \; \
+     set -g @thumbs-hint-bg-color "#$hex"
 tmux refresh-client -S 2>/dev/null
 exit 0

@@ -58,7 +58,12 @@ end
 -- =====================================================================
 -- Plugins
 -- =====================================================================
+-- vim-tmux-navigator: mapped by hand under "windows" below so the keys get
+-- descs; this has to be set before vim.pack.add loads the plugin.
+vim.g.tmux_navigator_no_mappings = 1
+
 vim.pack.add({
+    "https://github.com/christoomey/vim-tmux-navigator",
     "https://github.com/catppuccin/nvim",
     "https://github.com/ibhagwan/fzf-lua",
     "https://github.com/nvim-treesitter/nvim-treesitter",
@@ -355,7 +360,10 @@ map("n", "<S-l>", "<cmd>bnext<cr>", "Next buffer")
 map("n", "<leader>bd", "<cmd>bdelete<cr>", "Delete buffer")
 
 -- ---- windows ----
-map("n", "<C-h>", "<C-w>h", "Window left")
-map("n", "<C-j>", "<C-w>j", "Window down")
-map("n", "<C-k>", "<C-w>k", "Window up")
-map("n", "<C-l>", "<C-w>l", "Window right")
+-- vim-tmux-navigator: past the edge split, these carry on into the
+-- neighbouring tmux pane (the tmux side is in ~/.tmux.conf). Outside tmux
+-- they behave like plain <C-w>h/j/k/l.
+map("n", "<C-h>", "<cmd>TmuxNavigateLeft<cr>", "Window/pane left")
+map("n", "<C-j>", "<cmd>TmuxNavigateDown<cr>", "Window/pane down")
+map("n", "<C-k>", "<cmd>TmuxNavigateUp<cr>", "Window/pane up")
+map("n", "<C-l>", "<cmd>TmuxNavigateRight<cr>", "Window/pane right")
