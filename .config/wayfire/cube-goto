@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Rotate the cube to workspace N (1-based column on the focused output).
+
+  cube-goto N
+
+Takes the shortest way around: the cube wraps even though vswitch doesn't.
+Falls back to vswitch/set-workspace if the cube can't activate (e.g. a
+fullscreen view or another plugin holding the output).
+"""
+import json
+import os
+import socket
+import struct
+import sys
+import time
+
+# Pause between single-face rotations when jumping more than one face.
+STEP_DELAY = 0.0
+
+
+def call(sock, method, data=None):
+    msg = json.dumps({"method": method, "data": data or {}}).encode()
+    sock.sendall(struct.pack("<I", len(msg)) + msg)
+    hdr = b""
+    while len(hdr) < 4:
+        hdr += sock.recv(4 - len(hdr))
+    (n,) = struct.unpack("<I", hdr)
+    body = b""
+    while len(body) < n:
+        body += sock.recv(n - len(body))
+    return json.loads(body)
+
+
+def main():
+    target = int(sys.argv[1]) - 1
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.connect(os.environ["WAYFIRE_SOCKET"])
+
+    out = call(sock, "window-rules/get-focused-output")["info"]
+    ws = out["workspace"]
+    width, cur = ws["grid_width"], ws["x"]
+    if not 0 <= target < width:
+        return
+    delta = (target - cur) % width
+    if delta == 0:
+        return
+    if delta > width // 2:
+        method, steps = "cube/rotate_left", width - delta
+    else:
+        method, steps = "cube/rotate_right", delta
+
+    for i in range(steps):
+        r = call(sock, method, {"output_id": out["id"]})
+        if r.get("result") != "ok":
+            call(sock, "vswitch/set-workspace",
+                 {"x": target, "y": ws["y"], "output-id": out["id"]})
+            return
+        if STEP_DELAY and i + 1 < steps:
+            time.sleep(STEP_DELAY)
+
+
+if __name__ == "__main__":
+    main()

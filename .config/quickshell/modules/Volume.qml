@@ -38,23 +38,38 @@ Pill {
         root.sink.audio.volume = Math.max(0, Math.min(1, next));
     }
 
-    Text {
-        id: icon
-        font.family: Theme.iconFontFamily
-        font.pixelSize: 12
-        text: root.iconGlyph
-        color: root.muted ? Theme.overlay0 : Theme.subtext1
-        Behavior on color { ColorAnimation { duration: Theme.animMed } }
+    // Crossfade between glyphs: the outgoing one fades out on top of the
+    // incoming one fading in, both at once.
+    property string _prevGlyph: iconGlyph
+    onIconGlyphChanged: {
+        iconOld.text = root._prevGlyph;
+        root._prevGlyph = root.iconGlyph;
+        iconFade.restart();
+    }
 
-        SequentialAnimation {
-            id: mutePulse
-            NumberAnimation { target: icon; property: "scale"; to: 1.3; duration: 110 }
-            NumberAnimation { target: icon; property: "scale"; to: 1.0; duration: 160; easing.type: Theme.easeOutBack }
+    Item {
+        implicitWidth: icon.implicitWidth
+        implicitHeight: icon.implicitHeight
+
+        Text {
+            id: icon
+            font.family: Theme.iconFontFamily
+            font.pixelSize: 12
+            text: root.iconGlyph
+            color: root.muted ? Theme.overlay0 : Theme.subtext1
+            Behavior on color { ColorAnimation { duration: Theme.animMed } }
         }
-        Connections {
-            target: root
-            function onMutedChanged() { mutePulse.restart(); }
-            function onSinkNameChanged() { mutePulse.restart(); }
+        Text {
+            id: iconOld
+            font: icon.font
+            color: icon.color
+            opacity: 0
+        }
+
+        ParallelAnimation {
+            id: iconFade
+            NumberAnimation { target: iconOld; property: "opacity"; from: 1.0; to: 0.0; duration: Theme.animMed; easing.type: Theme.easeOutCubic }
+            NumberAnimation { target: icon; property: "opacity"; from: 0.0; to: 1.0; duration: Theme.animMed; easing.type: Theme.easeOutCubic }
         }
     }
 

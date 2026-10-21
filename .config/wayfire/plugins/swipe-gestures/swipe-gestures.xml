@@ -1,0 +1,76 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="swipe-gestures">
+		<_short>Swipe Gestures</_short>
+		<_long>Touchpad swipes: horizontal turns the cube between workspaces (following the fingers), vertical calls an IPC method (expo, scale), and a second finger count's vertical swipe steps the volume. Horizontal swipes with the volume finger count are left to vswipe.</_long>
+		<category>Desktop</category>
+		<option name="fingers" type="int">
+			<_short>Cube / overview fingers</_short>
+			<_long>Fingers for the cube (horizontal) and the up/down methods. Keep it different from vswipe/fingers.</_long>
+			<default>3</default>
+			<min>2</min>
+			<max>5</max>
+		</option>
+		<option name="distance" type="double">
+			<_short>Swipe distance per workspace</_short>
+			<_long>Touchpad travel (in pointer units) that turns the cube by one face. Lower = more sensitive.</_long>
+			<default>300.0</default>
+			<min>50.0</min>
+			<max>2000.0</max>
+		</option>
+		<option name="threshold" type="double">
+			<_short>Commit threshold</_short>
+			<_long>Fraction of a face the swipe must cover for the cube to go on to the next workspace instead of snapping back.</_long>
+			<default>0.3</default>
+			<min>0.0</min>
+			<max>1.0</max>
+		</option>
+		<option name="flick_speed" type="double">
+			<_short>Flick speed</_short>
+			<_long>A final swipe event at least this fast commits to the next workspace even below the threshold.</_long>
+			<default>20.0</default>
+			<min>0.0</min>
+		</option>
+		<option name="duration" type="animation">
+			<_short>Snap duration</_short>
+			<_long>Easing from where the fingers left the cube to the target face.</_long>
+			<default>250ms circle</default>
+		</option>
+		<option name="up_method" type="string">
+			<_short>Swipe up: IPC method</_short>
+			<_long>Called once per swipe (on the output under the cursor). Empty = nothing.</_long>
+			<default>expo/toggle</default>
+		</option>
+		<option name="down_method" type="string">
+			<_short>Swipe down: IPC method</_short>
+			<default>scale/toggle</default>
+		</option>
+		<option name="trigger_distance" type="double">
+			<_short>Up/down trigger distance</_short>
+			<_long>Vertical travel before the up/down method fires.</_long>
+			<default>60.0</default>
+			<min>5.0</min>
+		</option>
+		<option name="volume_fingers" type="int">
+			<_short>Volume fingers</_short>
+			<_long>Fingers for the vertical volume swipe. 0 = off.</_long>
+			<default>4</default>
+			<min>0</min>
+			<max>5</max>
+		</option>
+		<option name="volume_step_distance" type="double">
+			<_short>Volume step distance</_short>
+			<_long>Vertical travel per volume step; one command runs per step, so a long swipe changes it several times.</_long>
+			<default>40.0</default>
+			<min>5.0</min>
+		</option>
+		<option name="volume_up" type="string">
+			<_short>Volume up command</_short>
+			<default>wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+</default>
+		</option>
+		<option name="volume_down" type="string">
+			<_short>Volume down command</_short>
+			<default>wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-</default>
+		</option>
+	</plugin>
+</wayfire>

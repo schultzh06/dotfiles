@@ -1,0 +1,13 @@
+singleton Theme 1.0 Theme.qml
+singleton SysStats 1.0 SysStats.qml
+singleton DockPins 1.0 DockPins.qml
+singleton MediaState 1.0 MediaState.qml
+singleton Wayfire 1.0 Wayfire.qml
+singleton Apps 1.0 Apps.qml
+singleton VpnState 1.0 VpnState.qml
+singleton IdleState 1.0 IdleState.qml
+singleton SidebarState 1.0 SidebarState.qml
+singleton MenuState 1.0 MenuState.qml
+singleton PreviewState 1.0 PreviewState.qml
+Panel 1.0 Panel.qml
+Sidebar 1.0 Sidebar.qml

@@ -1,4 +1,4 @@
-/* Catppuccin Mocha, matching waybar/hyprlock/mako/wofi */
+/* Catppuccin Mocha, matching quickshell/hyprlock/mako/wofi */
 
 * {
     background-image: none;
@@ -20,7 +20,7 @@ button {
     background-repeat: no-repeat;
     background-position: center;
     background-size: 25%;
-    margin: 10px;
+    margin: 20px;
 }
 
 button:focus,

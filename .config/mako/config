@@ -1,4 +1,4 @@
-# Catppuccin Mocha, matching waybar/hyprlock (~/.config/waybar/style.css, hyprland.lua)
+# Catppuccin Mocha, matching quickshell/hyprlock (quickshell/Theme.qml, hyprland.lua)
 
 sort=-time
 layer=top
@@ -13,7 +13,7 @@ border-radius=5
 
 background-color=#1e1e2ed9
 text-color=#cdd6f4
-border-color=#f5e0dc
+border-color=#b4befe
 
 font=Inter 11
 default-timeout=6000
@@ -25,9 +25,13 @@ text-color=#a6adc8
 default-timeout=4000
 
 [urgency=normal]
-border-color=#f5e0dc
+border-color=#b4befe
 
 [urgency=critical]
 border-color=#f38ba8
 text-color=#f38ba8
 default-timeout=0
+
+[app-name=restic urgency=critical]
+default-timeout=0
+border-color=#f38ba8

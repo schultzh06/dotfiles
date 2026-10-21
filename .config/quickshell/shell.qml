@@ -12,16 +12,6 @@ ShellRoot {
         function toggle(): string { ExpoState.toggle(); return "ok"; }
     }
 
-    IpcHandler {
-        // watchChanges on Theme.accentStateFile doesn't reliably auto-detect
-        // external writes on this system (confirmed: reload() works, the
-        // filesystem watch just never fires) -- scripts/wallpaper-swap.sh
-        // calls this explicitly after writing accent-state.json instead of
-        // relying on it.
-        target: "theme"
-        function reloadAccent(): string { Theme.accentStateFile.reload(); return "ok"; }
-    }
-
     Variants {
         model: Quickshell.screens
         PanelWindow {
@@ -36,46 +26,6 @@ ShellRoot {
             Bar {
                 id: bar
                 anchors { top: parent.top; left: parent.left; right: parent.right }
-                screen: modelData
-            }
-        }
-    }
-
-    Variants {
-        model: Quickshell.screens
-        PanelWindow {
-            required property var modelData
-            screen: modelData
-            anchors { top: true; left: true }
-            // margins below pushes the whole surface clear of the bar and
-            // screen edge -- implicit size only needs to fit the content
-            // itself, not that offset.
-            implicitWidth: desklets.implicitWidth
-            implicitHeight: desklets.implicitHeight
-            exclusiveZone: 0
-            color: "transparent"
-            // Sits behind normal windows (Hyprland stacks Top above
-            // regular toplevels, which are above Bottom) so a window over
-            // this area occludes it for free -- no overlap polling like
-            // Dock needs. Native PanelWindow property, not the
-            // WlrLayershell attached one: see shell.qml's Expo block for
-            // why that attached-property route is being avoided here.
-            aboveWindows: false
-            focusable: false
-            // Empty region: always fully click-through. There's nothing
-            // to interact with, and this must never steal a click meant
-            // for the desktop/wallpaper beneath it.
-            mask: Region {}
-            // exclusiveZone 0 (not -1) already auto-places this surface
-            // clear of the bar's own 34px exclusive zone -- margins.top
-            // only needs the extra breathing room on top of that, not
-            // Theme.barHeight again (that double-counted it, pushing the
-            // stack much further down than intended).
-            margins { top: Theme.deskletTopGap; left: 10 }
-
-            Desklets {
-                id: desklets
-                anchors.fill: parent
                 screen: modelData
             }
         }
@@ -157,6 +107,48 @@ ShellRoot {
             Expo {
                 anchors.fill: parent
                 screen: modelData
+            }
+        }
+    }
+    // Hold-Super navigation hints: arrows at each screen edge showing what
+    // apps are off-screen left/right on the scrolling tape and on the
+    // workspace above/below. Shown/hidden by SuperHintState (Hyprland
+    // custom events from hyprland.lua's Super_L/Super_R binds).
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            id: hintWindow
+            required property var modelData
+            screen: modelData
+            anchors { top: true; bottom: true; left: true; right: true }
+            // Same explicit full-screen size hint as the Expo block above.
+            implicitWidth: modelData ? modelData.width : 0
+            implicitHeight: modelData ? modelData.height : 0
+            readonly property bool active: SuperHintState.shown && !ExpoState.shown
+            // Mapped (still fully transparent) as soon as Super goes down,
+            // so the surface already exists when the slide-in starts --
+            // mapping it on the same frame the animation began made the
+            // first part of the slide stutter.
+            readonly property bool preparing: SuperHintState.held && !ExpoState.shown
+            // Stay mapped until the fade-out finishes.
+            visible: preparing || active || hints.opacity > 0
+            // 0 (not -1): keeps clear of the bar's exclusive zone, so the
+            // up hint sits just under the bar.
+            exclusiveZone: 0
+            color: "transparent"
+            focusable: false
+            // Purely visual -- never eats a click.
+            mask: Region {}
+            // Own namespace so the bar's blur layer rule doesn't apply to
+            // a full-screen surface (see the Expo block above).
+            WlrLayershell.namespace: "quickshell-hints"
+
+            SuperHints {
+                id: hints
+                anchors.fill: parent
+                screen: modelData
+                revealed: hintWindow.active
+                prepared: hintWindow.preparing
             }
         }
     }

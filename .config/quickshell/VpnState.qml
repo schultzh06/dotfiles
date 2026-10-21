@@ -5,7 +5,7 @@ import Quickshell.Io
 
 // Shared state for the two mutually exclusive tunnels -- the Tailscale exit
 // node (tsx() in ~/.zshrc) and Proton (wg-quick "proton") -- polled from
-// scripts/vpn-status.sh. One poller for every monitor's bar. The toggles
+// scripts/vpn-status.sh. One poller for every monitor's bar. Mode switches
 // run in a floating terminal because both need sudo, and each one brings
 // the other tunnel down first.
 QtObject {
@@ -25,14 +25,24 @@ QtObject {
 
     function refresh() { poller.running = true; }
 
-    function toggleExitNode() {
-        _runInTerminal("ip link show dev proton &>/dev/null && sudo wg-quick down proton; tsx");
-    }
+    // Which tunnel is up: "exit" | "proton" | "off". Proton wins if both
+    // somehow are, since its routes take over anyway.
+    readonly property string mode: protonUp ? "proton" : (exitOn ? "exit" : "off")
 
-    function toggleProton() {
-        _runInTerminal("if ip link show dev proton &>/dev/null; then sudo wg-quick down proton; "
-            + "else tailscale set --exit-node=; _tsx_fw del; sudo wg-quick up proton; fi; "
-            + "printf 'public IP: '; curl -s --max-time 5 https://ifconfig.me; echo");
+    // Switch to a tunnel (or none), bringing the other one down first. "off"
+    // also clears a stranded tsx kill switch.
+    function setMode(target) {
+        const protonDown = "ip link show dev proton &>/dev/null && sudo wg-quick down proton; ";
+        const exitSet = "tailscale status --json | jq -e '.ExitNodeStatus' >/dev/null 2>&1";
+        const showIp = "printf 'public IP: '; curl -s --max-time 5 https://ifconfig.me; echo";
+        if (target === "exit") {
+            _runInTerminal(protonDown + exitSet + " || tsx");
+        } else if (target === "proton") {
+            _runInTerminal("if ! ip link show dev proton &>/dev/null; then "
+                + "tailscale set --exit-node=; _tsx_fw del; sudo wg-quick up proton; fi; " + showIp);
+        } else {
+            _runInTerminal(protonDown + "tailscale set --exit-node=; _tsx_fw del; " + showIp);
+        }
     }
 
     function _runInTerminal(script) {

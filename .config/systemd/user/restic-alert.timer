@@ -1,0 +1,9 @@
+[Unit]
+Description=Re-check restic backup status
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=30min
+
+[Install]
+WantedBy=timers.target

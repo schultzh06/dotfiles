@@ -1,9 +1,8 @@
 pragma Singleton
 import QtQuick
 import Quickshell
-import Quickshell.Io
 
-// Catppuccin Mocha, matching ~/.config/waybar/style.css, plus the animation
+// Catppuccin Mocha, plus the animation
 // constants shared across every bar module.
 QtObject {
     id: root
@@ -28,41 +27,9 @@ QtObject {
     readonly property color mauve: "#cba6f7"
     readonly property color rosewater: "#f5e0dc"
 
-    // name -> color for looking up accent-state.json's "accent" field.
-    // Only covers the named accent-ish colors, not structural ones like
-    // base/surface/text.
-    readonly property var accentPalette: ({
-        rosewater: rosewater,
-        lavender: lavender,
-        blue: blue,
-        teal: teal,
-        green: green,
-        yellow: yellow,
-        peach: peach,
-        red: red,
-        mauve: mauve
-    })
-
-    // accent-state.json is written externally (e.g. scripts/wallpaper-swap.sh)
-    // and parsed here via FileView's JsonAdapter. watchChanges doesn't
-    // reliably auto-detect external writes on this system (confirmed: the
-    // fs watch just never fires, though FileView.reload() works fine), so
-    // the writer calls the "theme"/reloadAccent IPC target (see shell.qml)
-    // to force a re-read instead of relying on it live.
-    property FileView accentStateFile: FileView {
-        path: Quickshell.shellPath("accent-state.json")
-        JsonAdapter {
-            id: accentState
-            property string accent: "rosewater"
-        }
-    }
-
-    // Single accent used throughout the bar/dock, re-derived whenever
-    // accentState.accent changes. The Behavior means every binding using
-    // Theme.accent animates to the new color live, no reload needed. Falls
-    // back to rosewater for an unknown/missing name.
-    property color accent: accentPalette[accentState.accent] !== undefined
-        ? accentPalette[accentState.accent] : rosewater
+    // Single accent used throughout the bar/dock. The Behavior means every
+    // binding using Theme.accent animates if this ever changes.
+    property color accent: lavender
     Behavior on accent {
         ColorAnimation { duration: animSlow; easing.type: easeOutCubic }
     }
@@ -94,6 +61,9 @@ QtObject {
     // would be clipped out of existence the instant they cross the bar's
     // bottom edge.
     readonly property int tooltipReserve: 60
+    // Accent-fade border ring around the bar and dock (Bar.qml barBorderGlow,
+    // Dock.qml dockBorderGlow). Off for a minimal look; the code stays put.
+    readonly property bool barDockGradientsEnabled: false
 
     readonly property int animFast: 140
     readonly property int animMed: 260
@@ -109,6 +79,9 @@ QtObject {
     // Slot width of the divider between apps and the launcher/utility
     // section (the drawn line itself is thinner, centered in this).
     readonly property int dockSeparatorWidth: 6
+    // Window-preview popup on dock icon hover (Dock.qml previewEntry /
+    // modules/DockPreview.qml). Disabled for now, not removed.
+    readonly property bool dockPreviewsEnabled: false
     readonly property real dockMaxScale: 1.7
     readonly property int dockInfluenceRadius: 92
     readonly property int dockMarginBottom: 10
@@ -129,17 +102,23 @@ QtObject {
     // position/size (scaled), not in a uniform icon grid -- so every card
     // is this same width regardless of how many windows it holds.
     readonly property int expoPreviewWidth: 300
+    // Scrolling-layout workspaces get wider cards to show the whole tape, up
+    // to this multiple of expoPreviewWidth; longer tapes zoom out instead.
+    readonly property real expoMaxWidthFactor: 2.5
     readonly property int expoWorkspaceSpacing: 32
     readonly property int expoWorkspacePadding: 14
     readonly property real expoScrimAlpha: 0.55
 
-    // Desklets (background-layer system info tiles, top-left under the bar)
-    readonly property int deskletWidth: 168
-    readonly property int deskletSpacing: 8
-    readonly property int deskletPadding: 10
-    readonly property int deskletGraphHeight: 26
-    // Gap between the bar's bottom edge and the first tile.
-    readonly property int deskletTopGap: 10
+    // Hold-Super navigation hints (SuperHints.qml)
+    readonly property int superHintDelay: 600       // ms of holding Super before they appear
+    readonly property int superHintIconSize: 28
+    readonly property int superHintEdgeMargin: 16
+    readonly property int superHintBottomMargin: 100 // clears the dock's resting height, while it's showing
+    readonly property int superHintFadeDuration: 180
+    readonly property int superHintPopDuration: 360   // arrows sliding (and fading) in from their edges
+    readonly property int superHintMorphDuration: 220 // icons/pills animating as their contents change
+    readonly property real superHintBackgroundAlpha: 0.55
+    readonly property int superHintPopDistance: 48
 
     // Now-playing widgets flanking the center clock. Art and visualizer are
     // the same size so the cluster stays visually symmetric around the clock.

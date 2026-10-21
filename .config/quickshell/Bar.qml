@@ -29,8 +29,25 @@ Item {
     // put a fully-transparent 2px-wide strip the full height of the bar
     // exactly at the true screen edges (not just the corners), showing
     // the desktop through a visible gap along both sides.
+    //
+    // Floor under the ring's top/bottom strips: hyprland.lua's blur rule for
+    // this namespace uses ignore_alpha = 0.15, so wherever the fading ring
+    // dropped below that alpha the blur switched off, leaving a hard visible
+    // step partway along the edge. Strips only, so the interior is unchanged.
+    Rectangle {
+        anchors { left: parent.left; right: parent.right; top: parent.top }
+        height: 2
+        color: Theme.alpha(Theme.base, 0.2)
+    }
+    Rectangle {
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: 2
+        color: Theme.alpha(Theme.base, 0.2)
+    }
+
     Rectangle {
         id: barBorderGlow
+        visible: Theme.barDockGradientsEnabled
         anchors.fill: parent
         gradient: Gradient {
             orientation: Gradient.Horizontal
@@ -51,11 +68,10 @@ Item {
         anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
         spacing: 4
         Modules.Workspaces { screenName: bar.screenName }
-        RowLayout {
-            spacing: 4
-            Modules.ExitNode {}
-            Modules.ProtonVpn {}
-        }
+        Modules.Vpn {}
+        Modules.PowerProfile {}
+        Modules.Idle {}
+        Modules.BluetoothPill {}
         Modules.WindowTitle { screenName: bar.screenName }
         Modules.Tray { Layout.leftMargin: 6 }
     }

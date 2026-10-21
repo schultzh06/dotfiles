@@ -183,8 +183,9 @@ Item {
         // instance instead of silently swallowing the click.
         for (var i = 0; i < toplevels.length; i++) {
             cycleIndex = (cycleIndex + 1) % toplevels.length;
-            var handle = toplevels[cycleIndex].wayland;
-            if (handle) { handle.activate(); return; }
+            // WindowFocus, not .wayland.activate(): it also scrolls a
+            // window in an off-screen column into view.
+            if (WindowFocus.focus(toplevels[cycleIndex])) return;
         }
         launchNew();
     }

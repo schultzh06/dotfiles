@@ -11,8 +11,7 @@ import "../"
 // Clicking any slot (even an empty one) focuses/creates it via Hyprland's
 // dispatch IPC -- this build's Hyprland runs a native Lua config, so every
 // dispatch call must use `hl.dsp.*` call syntax instead of the plain-text
-// `workspace N` form (see ~/.config/waybar/modules.jsonc for the same
-// constraint hit there).
+// `workspace N` form.
 Item {
     id: root
     required property string screenName
@@ -71,7 +70,7 @@ Item {
             radius: Theme.radius - 2
             color: Theme.accent
             opacity: root.activeId >= 1 && root.activeId <= 10 ? 1 : 0
-            Behavior on x { SpringAnimation { spring: 3.2; damping: 0.42 } }
+            Behavior on x { NumberAnimation { duration: Theme.animMed; easing.type: Theme.easeOutCubic } }
             Behavior on opacity { NumberAnimation { duration: Theme.animMed } }
         }
 
@@ -123,7 +122,7 @@ Item {
 
             scale: slotMouse.pressed ? 0.88 : (slotMouse.containsMouse ? 1.08 : 1.0)
             Behavior on scale {
-                NumberAnimation { duration: Theme.animFast; easing.type: Theme.easeOutBack }
+                NumberAnimation { duration: Theme.animFast; easing.type: Theme.easeOutCubic }
             }
 
             TextMetrics {

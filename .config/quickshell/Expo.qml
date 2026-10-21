@@ -92,13 +92,15 @@ Item {
         // geometry (lastIpcObject.at/size) and the monitor's x/y layout
         // offset are already logical -- divide by scale once here so every
         // window's position/size below lands in the same logical space.
+        var monX = root.hyprMonitor.x;
+        var monY = root.hyprMonitor.y;
         var monW = root.hyprMonitor.width / root.hyprMonitor.scale;
         var monH = root.hyprMonitor.height / root.hyprMonitor.scale;
-        var previewScale = Theme.expoPreviewWidth / monW;
-        var previewWidth = Theme.expoPreviewWidth;
-        var previewHeight = monH * previewScale;
-        var cardWidth = previewWidth + Theme.expoWorkspacePadding * 2;
-        var cardHeight = previewHeight + Theme.expoWorkspacePadding * 2 + 26 + 10;
+        var baseScale = Theme.expoPreviewWidth / monW;
+        // Every card's preview shares one height (a monitor-shaped box at
+        // the base scale) so rows stay even; only the width varies.
+        var previewHeight = monH * baseScale;
+        var maxPreviewWidth = Theme.expoPreviewWidth * Theme.expoMaxWidthFactor;
 
         var list = Hyprland.workspaces.values;
         var groups = [];
@@ -106,19 +108,43 @@ Item {
             var w = list[i];
             if (!w.monitor || w.monitor.name !== root.screenName) continue;
 
+            // Scrolling layout: columns scrolled out of view still have
+            // real (off-monitor) coordinates on the tape, so the workspace's
+            // extent is the union of the monitor and every window -- not
+            // just the monitor rect, which would clip them away. The card
+            // grows wider to fit the whole strip, up to maxPreviewWidth,
+            // then zooms out further instead of growing.
             var toplevels = w.toplevels.values;
-            var windows = [];
+            var geos = [];
+            var minX = monX, minY = monY, maxX = monX + monW, maxY = monY + monH;
             for (var j = 0; j < toplevels.length; j++) {
-                var t = toplevels[j];
-                var geo = t.lastIpcObject;
+                var geo = toplevels[j].lastIpcObject;
                 if (!geo || !geo.at || !geo.size) continue;
+                geos.push({ toplevel: toplevels[j], geo: geo });
+                minX = Math.min(minX, geo.at[0]);
+                minY = Math.min(minY, geo.at[1]);
+                maxX = Math.max(maxX, geo.at[0] + geo.size[0]);
+                maxY = Math.max(maxY, geo.at[1] + geo.size[1]);
+            }
+            var extW = maxX - minX;
+            var extH = maxY - minY;
+            var previewScale = Math.min(baseScale, maxPreviewWidth / extW, previewHeight / extH);
+            var previewWidth = Math.max(Theme.expoPreviewWidth, extW * previewScale);
+            // Center the strip in the box when it ended up shorter (zoomed
+            // out past baseScale) or narrower (minimum card width).
+            var offX = (previewWidth - extW * previewScale) / 2;
+            var offY = (previewHeight - extH * previewScale) / 2;
+
+            var windows = [];
+            for (var k = 0; k < geos.length; k++) {
+                var g0 = geos[k].geo;
                 windows.push({
-                    toplevel: t,
-                    floating: !!geo.floating,
-                    x: (geo.at[0] - root.hyprMonitor.x) * previewScale,
-                    y: (geo.at[1] - root.hyprMonitor.y) * previewScale,
-                    width: Math.max(3, geo.size[0] * previewScale),
-                    height: Math.max(3, geo.size[1] * previewScale)
+                    toplevel: geos[k].toplevel,
+                    floating: !!g0.floating,
+                    x: offX + (g0.at[0] - minX) * previewScale,
+                    y: offY + (g0.at[1] - minY) * previewScale,
+                    width: Math.max(3, g0.size[0] * previewScale),
+                    height: Math.max(3, g0.size[1] * previewScale)
                 });
             }
             // Floating windows drawn last so they land on top of tiled
@@ -132,8 +158,15 @@ Item {
                 windows: windows,
                 previewWidth: previewWidth,
                 previewHeight: previewHeight,
-                cardWidth: cardWidth,
-                cardHeight: cardHeight
+                cardWidth: previewWidth + Theme.expoWorkspacePadding * 2,
+                cardHeight: previewHeight + Theme.expoWorkspacePadding * 2 + 26 + 10,
+                // What the monitor currently shows of the strip -- only
+                // worth outlining when something actually lies outside it.
+                scrolled: extW > monW + 1 || extH > monH + 1,
+                viewX: offX + (monX - minX) * previewScale,
+                viewY: offY + (monY - minY) * previewScale,
+                viewWidth: monW * previewScale,
+                viewHeight: monH * previewScale
             });
         }
         groups.sort(function (a, b) { return a.id - b.id; });
@@ -348,6 +381,20 @@ Item {
                                             height: modelData.height
                                             toplevel: modelData.toplevel
                                         }
+                                    }
+
+                                    // Viewport marker: which slice of the
+                                    // scrolling strip is on screen right now.
+                                    Rectangle {
+                                        visible: card.modelData.scrolled
+                                        x: card.modelData.viewX
+                                        y: card.modelData.viewY
+                                        width: card.modelData.viewWidth
+                                        height: card.modelData.viewHeight
+                                        radius: 4
+                                        color: "transparent"
+                                        border.width: 1
+                                        border.color: Theme.alpha(Theme.lavender, card.modelData.active ? 0.7 : 0.4)
                                     }
 
                                     Text {

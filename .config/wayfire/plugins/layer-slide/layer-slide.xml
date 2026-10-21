@@ -1,0 +1,64 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="layer-slide">
+		<_short>Layer Slide</_short>
+		<_long>Slide + fade open/close animations for layer-shell surfaces, by namespace (app-id). Needs the animate plugin.</_long>
+		<category>Effects</category>
+		<option name="from_left" type="string">
+			<_short>Slide in from the left</_short>
+			<_long>Space-separated layer-shell namespaces, each optionally "name:pixels" (default: from the output edge).</_long>
+			<default></default>
+		</option>
+		<option name="from_right" type="string">
+			<_short>Slide in from the right</_short>
+			<default></default>
+		</option>
+		<option name="from_top" type="string">
+			<_short>Slide in from the top</_short>
+			<default></default>
+		</option>
+		<option name="from_bottom" type="string">
+			<_short>Slide in from the bottom</_short>
+			<default></default>
+		</option>
+		<option name="duration" type="animation">
+			<_short>Duration</_short>
+			<default>300ms circle</default>
+		</option>
+		<option name="genie_duration" type="animation">
+			<_short>Genie duration</_short>
+			<_long>Length of the "genie" minimize effect. Keep the easing linear: the effect eases its own phases.</_long>
+			<default>550ms linear</default>
+		</option>
+		<option name="genie_bend_end" type="double">
+			<_short>Genie: bend phase end</_short>
+			<_long>Fraction of the animation by which the sides have fully curved in to the target.</_long>
+			<default>0.45</default>
+			<min>0.05</min>
+			<max>1.0</max>
+		</option>
+		<option name="genie_slide_start" type="double">
+			<_short>Genie: slide phase start</_short>
+			<_long>Fraction of the animation at which the contents start sliding into the target.</_long>
+			<default>0.25</default>
+			<min>0.0</min>
+			<max>0.95</max>
+		</option>
+		<option name="genie_curve" type="double">
+			<_short>Genie: curve shape</_short>
+			<_long>1 = even S-curve; higher keeps the sides straight longer and bends them near the target.</_long>
+			<default>1.0</default>
+			<min>0.2</min>
+			<max>5.0</max>
+		</option>
+		<option name="genie_target_width" type="int">
+			<_short>Genie: default target width</_short>
+			<_long>Size of the bottom-centre target used when no minimize hint is set for the window.</_long>
+			<default>48</default>
+		</option>
+		<option name="genie_target_height" type="int">
+			<_short>Genie: default target height</_short>
+			<default>40</default>
+		</option>
+	</plugin>
+</wayfire>

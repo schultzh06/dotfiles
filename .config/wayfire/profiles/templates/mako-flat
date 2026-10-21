@@ -1,0 +1,35 @@
+# Flat profile notifications (rendered by wf-profile from
+# ~/.config/wayfire/profiles/templates/mako-flat -- edit that, not this).
+sort=-time
+layer=top
+anchor=top-right
+outer-margin=12
+margin=8
+
+width=360
+padding=12,14
+border-size=2
+border-radius=0
+
+background-color=#181825
+text-color=#cdd6f4
+border-color=@accent@
+progress-color=over #313244
+
+font=Inter 11
+default-timeout=6000
+ignore-timeout=false
+
+[urgency=low]
+border-color=#45475a
+text-color=#a6adc8
+default-timeout=4000
+
+[urgency=critical]
+border-color=#f38ba8
+text-color=#f38ba8
+default-timeout=0
+
+[app-name=restic urgency=critical]
+default-timeout=0
+border-color=#f38ba8

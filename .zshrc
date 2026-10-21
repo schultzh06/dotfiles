@@ -52,6 +52,8 @@ alias ll='eza -lah --group-directories-first --icons=auto --git'
 alias lt='eza --tree --level=2 --icons=auto'
 alias cat='bat --paging=never'
 alias dotfiles='git --git-dir=$HOME/.dotfiles/ --work-tree=$HOME'
+alias archfetch='fastfetch --pipe false | python3 -I ~/.config/fastfetch/archfetch.py'
+alias windows='sudo /usr/local/bin/reboot-windows'  # BootNext straight into Windows (see /etc/sudoers.d/reboot-windows)
 
 # ---- custom ----
 
@@ -138,7 +140,26 @@ eval "$(zoxide init zsh --cmd cd)"
 source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
 
 # ---- prompt ----
+[[ $TERM == linux ]] && export STARSHIP_CONFIG=~/.config/starship-tty.toml
 eval "$(starship init zsh)"
+
+# responsive prompt: use the compact config when the terminal is narrow
+STARSHIP_WIDE_MIN_COLS=100
+_starship_pick_config() {
+  if [[ $TERM == linux ]]; then
+    export STARSHIP_CONFIG="$HOME/.config/starship-tty.toml"
+  elif (( COLUMNS < STARSHIP_WIDE_MIN_COLS )); then
+    export STARSHIP_CONFIG="$HOME/.config/starship-compact.toml"
+  else
+    export STARSHIP_CONFIG="$HOME/.config/starship.toml"
+  fi
+}
+autoload -Uz add-zsh-hook
+add-zsh-hook precmd _starship_pick_config
+TRAPWINCH() {
+  _starship_pick_config
+  zle && zle reset-prompt
+}
 
 # syntax highlighting must be LAST
 source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh

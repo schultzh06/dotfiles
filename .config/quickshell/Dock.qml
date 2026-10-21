@@ -106,6 +106,9 @@ Item {
 
     readonly property var settledIcon: root.settledIconIndex >= 0 ? iconRepeater.itemAt(root.settledIconIndex) : null
     readonly property var previewEntry: {
+        // Hover previews switched off via Theme (code kept intact) --
+        // flip Theme.dockPreviewsEnabled back to true to restore them.
+        if (!Theme.dockPreviewsEnabled) return null;
         var icon = root.settledIcon;
         if (!icon || !icon.entry || icon.entry.isLauncher || icon.toplevels.length === 0) return null;
         return icon.entry;
@@ -358,7 +361,10 @@ Item {
         target: DockPins
         function onPinnedAppsChanged() { root.rebuildEntries(); }
     }
-    Component.onCompleted: root.rebuildEntries()
+    Component.onCompleted: {
+        root.rebuildEntries();
+        DockState.setShown(root.screenName, root.shown);
+    }
 
     // Shape of the falloff only (0..1), not the magnification itself --
     // used as a weight for distributing a fixed growth budget below.
@@ -457,7 +463,11 @@ Item {
     // part stays hoverable/clickable, even though nothing is drawn there.
     readonly property int hitHeight: Math.round(Theme.dockIconSize * Theme.dockMaxScale) + 24 + Theme.dockPadding
 
-    onShownChanged: if (!shown) { root.closeMenu(); root.closePreview(); }
+    onShownChanged: {
+        DockState.setShown(root.screenName, shown);
+        if (!shown) { root.closeMenu(); root.closePreview(); }
+    }
+    onScreenNameChanged: DockState.setShown(root.screenName, shown)
 
     // Hit region: dock-sized while shown (so magnification/clicks work over
     // its full visual extent, overflow included), shrunk to a thin strip at
@@ -557,8 +567,23 @@ Item {
         // accent -> transparent), with an inset rect of the dock's normal
         // fill color drawn on top, leaving only a border.width-wide ring of
         // the gradient visible around the edge.
+        //
+        // Floor under the ring: hyprland.lua's blur rule for this namespace
+        // uses ignore_alpha = 0.15, so wherever the fading ring dropped below
+        // that alpha the blur switched off -- a hard visible step partway
+        // along the edge. This faint base-colored border (ring-only, so the
+        // interior fill is unchanged) keeps the ring above the threshold.
+        Rectangle {
+            anchors.fill: dockBorderGlow
+            radius: dockBorderGlow.radius
+            color: "transparent"
+            border.width: 2
+            border.color: Theme.alpha(Theme.base, 0.2)
+        }
+
         Rectangle {
             id: dockBorderGlow
+            visible: Theme.barDockGradientsEnabled
             anchors.fill: parent
             anchors.topMargin: 6
             anchors.bottomMargin: 6
@@ -575,7 +600,7 @@ Item {
             anchors.fill: dockBorderGlow
             anchors.margins: 2
             radius: Math.max(0, dockBorderGlow.radius - 2)
-            color: Theme.alpha(Theme.base, 0.5)
+            color: Theme.alpha(Theme.base, 0.25)
         }
 
         Row {

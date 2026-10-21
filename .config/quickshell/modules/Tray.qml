@@ -40,7 +40,7 @@ Row {
                 source: trayItem.modelData.icon
                 smooth: true
                 scale: mouse.pressed ? 0.82 : (mouse.containsMouse ? 1.12 : 1.0)
-                Behavior on scale { NumberAnimation { duration: Theme.animFast; easing.type: Theme.easeOutBack } }
+                Behavior on scale { NumberAnimation { duration: Theme.animFast; easing.type: Theme.easeOutCubic } }
             }
 
             QsMenuAnchor {

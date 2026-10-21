@@ -23,14 +23,4 @@ Pill {
         color: Theme.text
         text: Qt.formatDateTime(clock.date, "hh:mm")
     }
-
-    SequentialAnimation {
-        id: tick
-        NumberAnimation { target: label; property: "scale"; to: 1.12; duration: 120; easing.type: Easing.OutCubic }
-        NumberAnimation { target: label; property: "scale"; to: 1.0; duration: 220; easing.type: Theme.easeOutBack }
-    }
-    Connections {
-        target: clock
-        function onDateChanged() { tick.restart(); }
-    }
 }

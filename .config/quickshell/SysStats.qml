@@ -27,22 +27,6 @@ QtObject {
     property string netIface: ""
     property string netAddr: ""
 
-    property real gpuAmdPercent: 0
-    property var gpuAmdHistory: []
-
-    property real gpuNvidiaPercent: 0
-    property var gpuNvidiaHistory: []
-    property real gpuNvidiaVramUsedGB: 0
-    property real gpuNvidiaVramTotalGB: 0
-    property real gpuNvidiaTempC: 0
-
-    property real swapPercent: 0
-    property var swapHistory: []
-    property real swapUsedGB: 0
-    property real swapTotalGB: 0
-
-    property real diskPercent: 0
-
     property var _prevTotal: null
     property var _prevIdle: null
 
@@ -93,37 +77,6 @@ QtObject {
             var detail = lines[2].trim().split(/\s+/);
             root.netIface = detail[0] === "-" ? "" : (detail[0] || "");
             root.netAddr = detail[1] === "-" ? "" : (detail[1] || "");
-        }
-
-        if (lines.length > 3) {
-            var gpu = lines[3].trim().split(/\s+/).map(Number);
-            if (gpu.length >= 7) {
-                var amdBusy = gpu[0], nvUtil = gpu[1], nvVramUsed = gpu[2],
-                    nvVramTotal = gpu[3], nvTemp = gpu[4],
-                    swapUsed = gpu[5], swapTotal = gpu[6];
-
-                if (amdBusy >= 0) {
-                    root.gpuAmdPercent = amdBusy;
-                    root.gpuAmdHistory = root._pushHistory(root.gpuAmdHistory, amdBusy);
-                }
-
-                if (nvUtil >= 0) {
-                    root.gpuNvidiaPercent = nvUtil;
-                    root.gpuNvidiaHistory = root._pushHistory(root.gpuNvidiaHistory, nvUtil);
-                    root.gpuNvidiaVramUsedGB = nvVramUsed / 1024;
-                    root.gpuNvidiaVramTotalGB = nvVramTotal / 1024;
-                    root.gpuNvidiaTempC = nvTemp;
-                }
-
-                root.swapUsedGB = swapUsed;
-                root.swapTotalGB = swapTotal;
-                var swapPct = swapTotal > 0 ? (100 * swapUsed / swapTotal) : 0;
-                root.swapPercent = swapPct;
-                root.swapHistory = root._pushHistory(root.swapHistory, swapPct);
-            }
-            if (gpu.length >= 8) {
-                root.diskPercent = gpu[7];
-            }
         }
     }
 

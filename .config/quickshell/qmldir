@@ -3,8 +3,12 @@ singleton SysStats 1.0 SysStats.qml
 singleton DockPins 1.0 DockPins.qml
 singleton MediaState 1.0 MediaState.qml
 singleton ExpoState 1.0 ExpoState.qml
+singleton SuperHintState 1.0 SuperHintState.qml
+singleton DockState 1.0 DockState.qml
+singleton WindowFocus 1.0 WindowFocus.qml
 singleton VpnState 1.0 VpnState.qml
+singleton IdleState 1.0 IdleState.qml
 Bar 1.0 Bar.qml
 Dock 1.0 Dock.qml
 Expo 1.0 Expo.qml
-Desklets 1.0 Desklets.qml
+SuperHints 1.0 SuperHints.qml

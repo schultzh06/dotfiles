@@ -149,7 +149,7 @@ PopupWindow {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        if (windowRow.modelData.wayland) windowRow.modelData.wayland.activate();
+                        WindowFocus.focus(windowRow.modelData); // scrolls off-screen columns into view
                         popup.dockRoot.closeMenu();
                     }
                 }

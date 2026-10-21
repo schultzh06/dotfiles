@@ -1,0 +1,196 @@
+//@ pragma UseQApplication
+//@ pragma IconTheme Papirus-Dark
+
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import QtQuick
+import "./modules" as Modules
+
+ShellRoot {
+    // `qs -p ~/.config/quickshell-flat ipc call sidebar toggle` -- opens it on
+    // the screen with the focused window (Super+A in wayfire.ini).
+    IpcHandler {
+        target: "sidebar"
+        function toggle(): string {
+            var focused = Wayfire.views.find(v => v.activated);
+            var name = focused ? focused.output : (Quickshell.screens.length ? Quickshell.screens[0].name : "");
+            SidebarState.toggle(name);
+            return SidebarState.openOn || "closed";
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            id: panelWindow
+            required property var modelData
+            screen: modelData
+            anchors { bottom: true; left: true; right: true }
+            implicitHeight: Theme.panelHeight + Theme.tooltipReserve
+            exclusiveZone: Theme.panelHeight
+            color: "transparent"
+            mask: Region { item: panel }
+            // Overlay, not Top: Wayfire hides the whole Top layer the instant
+            // a fullscreen window is on top, which would cut the panel off
+            // before it could slide away. Fullscreen windows ignore the
+            // exclusive zone anyway, so it stays put while hidden.
+            WlrLayershell.layer: WlrLayer.Overlay
+
+            // A fullscreen window showing on this output's current workspace:
+            // slide the panel off the bottom edge (its mask region goes with
+            // it, so nothing is clickable there), and back when that window
+            // leaves fullscreen, minimizes, or the workspace changes -- or
+            // while the sidebar (or a menu) is open over it on this screen.
+            readonly property bool fullscreenShown: Wayfire.viewsOnActiveWorkspace(modelData.name)
+                .some(v => v.fullscreen && !v.minimized)
+            readonly property bool panelHidden: fullscreenShown
+                && SidebarState.openOn !== modelData.name && MenuState.screenName !== modelData.name
+            onFullscreenShownChanged: {
+                if (!fullscreenShown) return;
+                if (MenuState.screenName === modelData.name) MenuState.close();
+                if (SidebarState.openOn === modelData.name) SidebarState.close();
+            }
+
+            Panel {
+                id: panel
+                anchors {
+                    bottom: parent.bottom; left: parent.left; right: parent.right
+                    bottomMargin: panelWindow.panelHidden ? -Theme.panelHeight : 0
+                }
+                Behavior on anchors.bottomMargin {
+                    NumberAnimation { duration: Theme.animSlow; easing.type: Theme.easeOutCubic }
+                }
+                screen: modelData
+            }
+
+            // Stands in for the outside-click catcher over the panel, which
+            // now sits above it: while a menu or the sidebar is open here, a
+            // click on the panel only closes it, as before.
+            MouseArea {
+                anchors.fill: panel
+                visible: SidebarState.openOn === panelWindow.modelData.name
+                    || MenuState.screenName === panelWindow.modelData.name
+                acceptedButtons: Qt.AllButtons
+                onClicked: { SidebarState.close(); MenuState.close(); }
+            }
+        }
+    }
+
+    // Outside-click catcher for the sidebar and the taskbar menu: a
+    // transparent full-screen surface (ExclusionMode.Ignore) under them,
+    // since layer-shell surfaces have no reliable popup-style grab here. Any
+    // click on it closes whatever is open on this screen. The panel is on the
+    // Overlay layer above it, so the panel window has its own catcher.
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            visible: SidebarState.openOn === modelData.name || MenuState.screenName === modelData.name
+            anchors { top: true; bottom: true; left: true; right: true }
+            exclusionMode: ExclusionMode.Ignore
+            color: "transparent"
+            WlrLayershell.namespace: "quickshell-catcher"
+            WlrLayershell.layer: WlrLayer.Top
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+                onClicked: { SidebarState.close(); MenuState.close(); }
+            }
+        }
+    }
+
+    // Taskbar app menu, centred over the icon it was opened from (clamped
+    // to the screen), just above the panel.
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            id: menuWindow
+            required property var modelData
+            screen: modelData
+            visible: MenuState.entry !== null && MenuState.screenName === modelData.name
+            anchors { left: true; bottom: true }
+            exclusiveZone: 0
+            margins {
+                bottom: 4
+                left: Math.max(6, Math.min(MenuState.anchorX - taskMenu.implicitWidth / 2,
+                    (modelData ? modelData.width : 1920) - taskMenu.implicitWidth - 6))
+            }
+            implicitWidth: taskMenu.implicitWidth
+            implicitHeight: taskMenu.implicitHeight
+            color: "transparent"
+            WlrLayershell.namespace: "quickshell-menu"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+
+            Modules.TaskMenu {
+                id: taskMenu
+                anchors.fill: parent
+                focus: true
+                Keys.onEscapePressed: MenuState.close()
+            }
+        }
+    }
+
+    // Taskbar hover preview, centred over the hovered icon (clamped to the
+    // screen) and flush with the panel's top edge, so the cursor can move
+    // from the icon onto the cards without crossing a gap. Hidden while a
+    // menu or the sidebar is open. Off unless Theme.taskPreviewsEnabled.
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            visible: Theme.taskPreviewsEnabled && PreviewState.screenName === modelData.name && taskPreview.windows.length > 0
+                && !MenuState.isOpen && SidebarState.openOn === ""
+            anchors { left: true; bottom: true }
+            exclusiveZone: 0
+            margins {
+                bottom: 0
+                left: Math.max(6, Math.min(PreviewState.anchorX - taskPreview.implicitWidth / 2,
+                    (modelData ? modelData.width : 1920) - taskPreview.implicitWidth - 6))
+            }
+            implicitWidth: taskPreview.implicitWidth
+            implicitHeight: taskPreview.implicitHeight
+            color: "transparent"
+            WlrLayershell.namespace: "quickshell-preview"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+            Modules.TaskPreview {
+                id: taskPreview
+                anchors.fill: parent
+            }
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            id: sidebarWindow
+            required property var modelData
+            screen: modelData
+            visible: SidebarState.openOn === modelData.name
+            anchors { left: true; bottom: true }
+            margins { left: 8; bottom: 8 }
+            exclusiveZone: 0
+            implicitWidth: sidebar.implicitWidth
+            implicitHeight: Math.min(sidebar.implicitHeight, (modelData ? modelData.height : 800) - Theme.panelHeight - 16)
+            color: "transparent"
+            WlrLayershell.namespace: "quickshell-sidebar"
+            WlrLayershell.layer: WlrLayer.Overlay
+            // OnDemand (not Exclusive): only so Escape can close it.
+            WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+
+            Sidebar {
+                id: sidebar
+                anchors.fill: parent
+                screen: sidebarWindow.modelData
+                focus: true
+                Keys.onEscapePressed: SidebarState.close()
+                onCloseRequested: SidebarState.close()
+            }
+        }
+    }
+}

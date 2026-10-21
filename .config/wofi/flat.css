@@ -1,0 +1,55 @@
+/* Flat profile launcher (rendered by wf-profile from
+   ~/.config/wayfire/profiles/templates/wofi-flat.css -- edit that). */
+* {
+    font-family: "Inter", "Symbols Nerd Font", sans-serif;
+    font-size: 13px;
+}
+
+window {
+    background-color: #181825;
+    border: 2px solid #f5c2e7;
+    border-radius: 0;
+}
+
+#outer-box {
+    padding: 8px;
+    background-color: transparent;
+}
+
+#input {
+    margin: 0 0 8px 0;
+    padding: 9px 12px;
+    color: #cdd6f4;
+    background-color: #313244;
+    border: none;
+    border-bottom: 2px solid #f5c2e7;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+#scroll,
+#inner-box {
+    background-color: transparent;
+}
+
+#entry {
+    padding: 6px 10px;
+    border-radius: 0;
+}
+
+#entry image {
+    margin-right: 10px;
+}
+
+#text {
+    color: #cdd6f4;
+}
+
+#entry:selected {
+    background-color: #f5c2e7;
+}
+
+#entry:selected #text {
+    color: #11111b;
+    font-weight: 600;
+}

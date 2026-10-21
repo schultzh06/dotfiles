@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch for restic backup failure
+
+[Path]
+PathChanged=/var/lib/restic-status/failed
+
+[Install]
+WantedBy=default.target

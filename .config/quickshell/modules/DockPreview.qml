@@ -214,7 +214,7 @@ PopupWindow {
                             onEntered: popup.dockRoot.notePreviewHover(true)
                             onExited: popup.dockRoot.notePreviewHover(false)
                             onClicked: {
-                                if (card.modelData.wayland) card.modelData.wayland.activate();
+                                WindowFocus.focus(card.modelData); // scrolls off-screen columns into view
                                 popup.dockRoot.closePreview();
                             }
                         }

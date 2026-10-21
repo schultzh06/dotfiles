@@ -1,0 +1,37 @@
+/* Flat profile power menu (rendered by wf-profile from
+   ~/.config/wayfire/profiles/templates/wlogout-flat.css -- edit that). */
+* {
+    background-image: none;
+    box-shadow: none;
+    font-family: "Inter", "Symbols Nerd Font", sans-serif;
+}
+
+window {
+    background-color: rgba(17, 17, 27, 0.88);
+}
+
+button {
+    color: #cdd6f4;
+    background-color: #181825;
+    border: 2px solid #313244;
+    border-radius: 0;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 25%;
+    margin: 10px;
+}
+
+button:focus,
+button:active,
+button:hover {
+    background-color: #313244;
+    border-color: @accent@;
+    outline-style: none;
+}
+
+#lock { background-image: image(url("/home/schultzh/.config/wlogout/icons/lock.png")); }
+#logout { background-image: image(url("/home/schultzh/.config/wlogout/icons/logout.png")); }
+#suspend { background-image: image(url("/home/schultzh/.config/wlogout/icons/suspend.png")); }
+#hibernate { background-image: image(url("/home/schultzh/.config/wlogout/icons/hibernate.png")); }
+#shutdown { background-image: image(url("/home/schultzh/.config/wlogout/icons/shutdown.png")); }
+#reboot { background-image: image(url("/home/schultzh/.config/wlogout/icons/reboot.png")); }

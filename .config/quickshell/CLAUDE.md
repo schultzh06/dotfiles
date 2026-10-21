@@ -8,7 +8,6 @@ A [Quickshell](https://quickshell.org) (QML/Qt6, Hyprland-focused Wayland shell 
 
 Companion configs referenced by this one, for context on the wider desktop:
 - `~/.config/hypr/hyprland.lua` — Hyprland config (native Lua, **not** stock hyprlang). Window class rules (`floaters` table), keybinds, autostart (`hl.on("hyprland.start", ...)`), and layer-shell blur rules (`hl.layer_rule`) all live here. The bar's blur rule (`blur-quickshell`, namespace `"quickshell"`, `ignore_alpha = 0.15`) is defined there, not in this repo.
-- `~/.config/waybar/` — an older waybar config this bar was modeled on/replaces (Catppuccin palette, module set, floating-pill aesthetic). Not used if this shell is running instead.
 
 ## Running / testing
 
@@ -78,6 +77,10 @@ Data sources for bar modules, by module:
 - **Auto-hide** (`windowOverlaps`, `shown`, `pendingHide`): hides only when a real window on the active workspace geometrically overlaps the dock's footprint (checked every 400ms via `Hyprland.refreshToplevels()` + `updateOverlap()`), not unconditionally. A 250ms `pendingHide` grace timer avoids flicker on brief mouse-out. `shown` is also forced true while a context menu is open (`contextMenuEntry !== null`), since moving the mouse onto the menu — a separate popup window — would otherwise register as leaving the dock.
 - **Hit region** (`restArea`): full dock size while shown, shrunk to a `Theme.dockRevealStripHeight`-tall strip at the bottom edge while hidden, so the hidden dock isn't eating a large invisible click-blocking chunk of the screen. This is also literally the item the window's `mask: Region` is bound to.
 - **Right-click menu** (`modules/DockContextMenu.qml`) is a `PopupWindow`, not embedded in the dock's own surface, so it can be any height. Opening it also forces that icon to full magnification via `contextMenuIndex` so it's visually obvious which icon owns the open menu, even after the mouse leaves the dock entirely for the menu.
+
+### Hold-Super hints (`SuperHints.qml`, `SuperHintState`)
+
+A full-screen, click-through (`mask: Region {}`) overlay per screen that, while Super is held, shows edge arrows with app icons: left/right = tiled windows of the active workspace scrolled off-screen on Hyprland's scrolling-layout tape, up/down = apps on the previous/next workspace of that monitor. Triggered by Hyprland **custom socket2 events**, not IPC: `hyprland.lua` binds `Super_L`/`Super_R` press/release (`non_consuming`, `ignore_mods`, release variant with `release = true`) to `hl.dsp.event("superhint>>down"/"up")`, which arrive here via `Hyprland.rawEvent` as `name: "custom"`, `data: "superhint>>down"`. `SuperHintState.shown` only turns on after `Theme.superHintDelay` so quick Super combos don't flash it. To test without a keyboard, send the events directly: `hyprctl dispatch 'hl.dsp.event("superhint>>down")'` (then `>>up`). **Don't use `wtype` to simulate Super combos** — its virtual keymap doesn't line up with binds (one attempt landed as Super+Escape and opened wlogout).
 
 ## Hard-won gotchas (read before touching geometry/positioning code)
 

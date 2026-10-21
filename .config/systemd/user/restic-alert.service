@@ -1,0 +1,6 @@
+[Unit]
+Description=Notify about restic backup failures
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/restic-alert

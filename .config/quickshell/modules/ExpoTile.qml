@@ -137,7 +137,9 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: {
-            if (tile.toplevel && tile.toplevel.wayland) tile.toplevel.wayland.activate();
+            // Scrolls an off-screen column into view, unlike activate()
+            // (see WindowFocus).
+            WindowFocus.focus(tile.toplevel);
             ExpoState.hide();
         }
     }

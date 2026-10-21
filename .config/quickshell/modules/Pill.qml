@@ -29,7 +29,7 @@ Item {
 
     scale: mouseArea.pressed && interactive ? 0.92 : 1.0
     Behavior on scale {
-        NumberAnimation { duration: Theme.animFast; easing.type: Theme.easeOutBack }
+        NumberAnimation { duration: Theme.animFast; easing.type: Theme.easeOutCubic }
     }
 
     Rectangle {
@@ -76,6 +76,12 @@ Item {
         if (root.hovered && root.tooltipText.length > 0) {
             tooltipDelay.start();
         } else {
+            tooltipDelay.stop();
+            tooltip.opacity = 0;
+        }
+    }
+    onTooltipTextChanged: {
+        if (tooltipText.length === 0) {
             tooltipDelay.stop();
             tooltip.opacity = 0;
         }
