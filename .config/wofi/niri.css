@@ -1,0 +1,70 @@
+/* niri copy of style.css (Hyprland keeps style.css). Catppuccin Mocha,
+   lavender. niri can't animate layer surfaces, so wofi animates itself:
+   the window fades in and the contents slide up (GTK3 CSS keyframes).
+   The delays (`both` holds the first frame meanwhile) let wofi finish
+   loading its app list first -- it blocks for ~100ms after mapping, and
+   without a delay the animation is over before the first real frame.
+   Background is more opaque than style.css: niri has no blur behind it. */
+
+* {
+    font-family: "Inter", "Symbols Nerd Font", sans-serif;
+    font-size: 13px;
+}
+
+@keyframes wofi-window-in {
+    from { background-color: rgba(30, 30, 46, 0); border-color: rgba(180, 190, 254, 0); }
+    to   { background-color: rgba(30, 30, 46, 0.85); border-color: rgba(180, 190, 254, 0.75); }
+}
+
+@keyframes wofi-content-in {
+    from { opacity: 0; margin-top: 14px; }
+    to   { opacity: 1; margin-top: 0; }
+}
+
+window {
+    background-color: rgba(30, 30, 46, 0.85);
+    border: 1.5px solid rgba(180, 190, 254, 0.75);
+    border-radius: 5px;
+    animation: wofi-window-in 180ms ease-out 220ms both;
+}
+
+#input {
+    margin: 10px;
+    padding: 8px 12px;
+    border-radius: 5px;
+    background-color: #313244;
+    color: #cdd6f4;
+    border: none;
+}
+
+#outer-box {
+    background-color: transparent;
+    animation: wofi-content-in 260ms cubic-bezier(0.33, 1, 0.68, 1) 250ms both;
+}
+
+#scroll {
+    background-color: transparent;
+}
+
+#inner-box {
+    margin: 0 10px 10px 10px;
+    background-color: transparent;
+}
+
+#text {
+    color: #cdd6f4;
+    margin-left: 5px;
+}
+
+#entry {
+    padding: 8px;
+    border-radius: 5px;
+}
+
+#entry:selected {
+    background-color: #45475a;
+}
+
+#entry:selected #text {
+    color: #b4befe;
+}

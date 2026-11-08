@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Pull windows stranded by preserve-output onto the focused output.
+
+  grab-stranded              (Super+Shift+G in wayfire.ini)
+
+When an output disappears (unplugged, or every suspend), preserve-output
+keeps its workspace set detached so the windows return when that output
+comes back. While it's gone those windows have no output at all, so they
+show up nowhere. This moves every such window onto the focused output's
+current workspace: taken out of fullscreen, kept maximized if it was,
+otherwise shrunk to fit the workarea and centered (cascaded a little so
+they don't stack exactly). Focuses the last one. Windows grabbed this way
+stay put when the old output returns.
+"""
+import glob
+import json
+import os
+import socket
+import struct
+import subprocess
+import sys
+
+NO_OUTPUT = 0xFFFFFFFF  # what list-views reports as output-id for "none"
+
+
+def socket_path():
+    path = os.environ.get("WAYFIRE_SOCKET")
+    if path:
+        return path
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())
+    display = os.environ.get("WAYLAND_DISPLAY", "wayland-1")
+    found = glob.glob(os.path.join(runtime, "wayfire-%s-*.socket" % display))
+    if not found:
+        sys.exit("grab-stranded: no Wayfire IPC socket")
+    return found[0]
+
+
+def call(s, method, data=None):
+    body = json.dumps({"method": method, "data": data or {}}).encode()
+    s.sendall(struct.pack("<I", len(body)) + body)
+    (n,) = struct.unpack("<I", recv_exact(s, 4))
+    return json.loads(recv_exact(s, n))
+
+
+def recv_exact(s, n):
+    buf = b""
+    while len(buf) < n:
+        chunk = s.recv(n - len(buf))
+        if not chunk:
+            sys.exit("grab-stranded: socket closed")
+        buf += chunk
+    return buf
+
+
+def check(view, reply):
+    if reply.get("result") != "ok":
+        print("grab-stranded: %s -> %s" % (view.get("app-id"), reply), file=sys.stderr)
+
+
+def notify(text):
+    subprocess.run(["notify-send", "-a", "Wayfire", "-t", "2500", "Grab windows", text],
+                   stderr=subprocess.DEVNULL)
+
+
+def main():
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.connect(socket_path())
+
+    out = call(s, "window-rules/get-focused-output").get("info")
+    if not out:
+        sys.exit("grab-stranded: no focused output")
+    area = out["workarea"]
+
+    stranded = [v for v in call(s, "window-rules/list-views")
+                if v.get("role") == "toplevel" and v.get("mapped")
+                and v.get("output-id") in (None, -1, NO_OUTPUT)]
+    if not stranded:
+        notify("No stranded windows")
+        return
+
+    for i, v in enumerate(stranded):
+        # Two steps: moving output and geometry in one call can place the
+        # window relative to its old workspace, i.e. on another workspace.
+        check(v, call(s, "window-rules/configure-view", {"id": v["id"], "output_id": out["id"]}))
+        # A window fullscreen on the old output keeps the flag but not the
+        # size, which hides the panel and notifications (Top layer) here.
+        if v.get("fullscreen"):
+            check(v, call(s, "wm-actions/set-fullscreen", {"view_id": v["id"], "state": False}))
+
+        if v.get("tiled-edges"):
+            # Maximized/tiled there: keep it filling the workarea here.
+            x, y, w, h = area["x"], area["y"], area["width"], area["height"]
+        else:
+            g = v["geometry"]
+            w = min(g["width"], area["width"] * 0.9)
+            h = min(g["height"], area["height"] * 0.9)
+            x = area["x"] + (area["width"] - w) / 2 + 32 * i
+            y = area["y"] + (area["height"] - h) / 2 + 32 * i
+        check(v, call(s, "window-rules/configure-view", {
+            "id": v["id"],
+            "geometry": {"x": int(x), "y": int(y), "width": int(w), "height": int(h)},
+        }))
+
+    call(s, "window-rules/focus-view", {"id": stranded[-1]["id"]})
+    names = ", ".join(v.get("app-id") or "?" for v in stranded)
+    notify("Moved %d to %s: %s" % (len(stranded), out["name"], names))
+
+
+if __name__ == "__main__":
+    main()

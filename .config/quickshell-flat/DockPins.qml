@@ -19,7 +19,7 @@ QtObject {
         { id: "brave-browser" },
         { id: "code" },
         { id: "com.anthropic.Claude" },
-        { id: "yazi", matchClass: "yazi-float", name: "Yazi", icon: "system-file-manager", exec: ["kitty", "--class", "yazi-float", "-o", "remember_window_size=no", "-o", "initial_window_width=105c", "-o", "initial_window_height=32c", "-e", "yazi"], alwaysNew: true },
+        { id: "yazi", matchClass: "yazi-float", name: "Yazi", icon: "system-file-manager", exec: ["kitty", "--class", "yazi-float", "-o", "remember_window_size=no", "-o", "initial_window_width=105c", "-o", "initial_window_height=32c", "-e", "yazi"] },
         { id: "obsidian" }
     ]
     property var pinnedApps: defaultPinnedApps

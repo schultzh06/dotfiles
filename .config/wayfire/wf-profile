@@ -14,7 +14,9 @@ file live) and restarts the shell named in its [autostart] shell key.
 A profile's [templates] section (not written to wayfire.ini) maps output
 files to templates, `dest = template`; templates are rendered with
 `@accent@` -> #rrggbb on every apply and accent change, so per-profile styles
-for wofi/mako/wlogout follow the accent.
+for wofi/mako/wlogout follow the accent. Also `@accent_rgb@` -> r;g;b
+(decimal, for raw SGR escapes) and `@accent_tile@` -> #rrggbb, the accent at
+18% over mantle (the Arch tile's fill, as in tmux/accent.sh).
 """
 import os
 import re
@@ -65,9 +67,15 @@ def parse_profile(name, accent_hex):
 
 
 def render_templates(sections, accent_hex):
+    rgb = [int(accent_hex[i:i + 2], 16) for i in (0, 2, 4)]
+    mantle = (0x18, 0x18, 0x25)
+    tile = "".join(f"{m + (a - m) * 18 // 100:02x}" for a, m in zip(rgb, mantle))
     for dest, src in sections.get("templates", {}).items():
         with open(src) as f:
-            text = f.read().replace("@accent@", "#" + accent_hex)
+            text = (f.read()
+                    .replace("@accent_rgb@", ";".join(map(str, rgb)))
+                    .replace("@accent_tile@", "#" + tile)
+                    .replace("@accent@", "#" + accent_hex))
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         tmp = dest + ".wf-profile.tmp"
         with open(tmp, "w") as f:

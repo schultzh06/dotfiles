@@ -6,8 +6,8 @@ import Quickshell
 // window, grouped by app. Computed once for all monitors' panels (the macOS
 // profile does this per dock, in Dock.qml).
 //
-// entries: [{ pinned, pinId, desktopEntry, name, icon, glyph, appIdKey,
-//             execCommand, alwaysNew, favorite, toplevels }]
+// entries: [{ pinned, pinId, desktopEntry, desktopId, name, icon, glyph,
+//             appIdKey, execCommand, alwaysNew, favorite, toplevels }]
 // favorite = pinned with `taskbar: true` (kept in the taskbar while idle);
 // the sidebar's app grid shows every pin.
 // toplevels are Wayfire.views snapshots, only refreshed when the set of
@@ -42,12 +42,14 @@ Singleton {
     // Some windows share a class with others that belong to a different
     // group, or vice versa (see the macOS profile's Dock.qml for history):
     // floating kitty variants fold into kitty, Yazi in any kitty groups with
-    // the Yazi pin, and Bitwarden's two Brave classes merge.
+    // the Yazi pin, Bitwarden's two Brave classes merge, and Minecraft (GLFW
+    // uses the window title, "Minecraft* 26.2", as its app-id) drops the version.
     function effectiveGroupKey(rawClass, title) {
         var c = (rawClass || "").toLowerCase();
         var isYazi = title && /^yazi:/i.test(title);
         if (isYazi && (c === "kitty" || c === "kitty-float" || c === "yazi-float")) return "yazi-float";
         if (c === "kitty-float" || c === "btop-float" || c === "fastfetch-float" || c === "kitty-scaletest") return "kitty";
+        if (/^minecraft\*? \d/.test(c)) return "minecraft";
         if (c.indexOf("brave-nngceckbapebfimnlniiiahkandclblb") === 0) return "brave-nngceckbapebfimnlniiiahkandclblb-default";
         return c;
     }
@@ -58,6 +60,7 @@ Singleton {
     // declare it (native Steam games pick their own class).
     readonly property var classOverrides: ({
         "clipse-float": { name: "Clipboard", icon: "clipse-gui" },
+        "minecraft": { name: "Minecraft", icon: "minecraft" },
         "cs2": { desktop: "Counter-Strike 2" }
     })
 
@@ -88,6 +91,7 @@ Singleton {
                 pinned: true,
                 pinId: pd.id,
                 desktopEntry: entry,
+                desktopId: pd.exec ? null : pd.id,
                 name: pd.name || (entry ? entry.name : pd.id),
                 icon: pd.icon || (entry ? entry.icon : ""),
                 glyph: pd.glyph || "",
@@ -102,12 +106,14 @@ Singleton {
         for (var k2 in running) {
             if (used[k2]) continue;
             var ov = root.classOverrides[k2];
-            var e2 = ov ? (ov.desktop ? root.desktopEntryFor(ov.desktop) : null) : root.desktopEntryFor(k2);
+            var id2 = ov ? (ov.desktop || null) : k2;
+            var e2 = id2 ? root.desktopEntryFor(id2) : null;
             if (ov && ov.desktop) ov = null;
             entries.push({
                 pinned: false,
                 pinId: null,
                 desktopEntry: e2,
+                desktopId: id2,
                 name: ov ? ov.name : (e2 ? e2.name : k2),
                 icon: ov ? ov.icon : (e2 ? e2.icon : ""),
                 glyph: "",
@@ -138,8 +144,12 @@ Singleton {
         if (entry.execCommand) {
             // Explicit cwd: children otherwise inherit Quickshell's own.
             Quickshell.execDetached({ command: entry.execCommand, workingDirectory: Quickshell.env("HOME") });
-        } else if (entry.desktopEntry) {
-            entry.desktopEntry.execute();
+        } else if (entry.desktopId) {
+            // Look the entry up again: the cached DesktopEntry dies when its
+            // .desktop file is rewritten (Claude Desktop regenerates its own
+            // on every start), leaving entry.desktopEntry a dead object.
+            var de = root.desktopEntryFor(entry.desktopId);
+            if (de) de.execute();
         }
     }
 
@@ -177,6 +187,12 @@ Singleton {
     property Connections viewsWatcher: Connections {
         target: Wayfire
         function onViewsChanged() { root.rebuild(); }
+    }
+    // Rebuild with fresh DesktopEntry objects when .desktop files change;
+    // the signature can't see that, so force the reassignment.
+    property Connections desktopEntriesWatcher: Connections {
+        target: DesktopEntries.applications
+        function onValuesChanged() { root._signature = ""; root.rebuild(); }
     }
     property Connections pinsWatcher: Connections {
         target: DockPins

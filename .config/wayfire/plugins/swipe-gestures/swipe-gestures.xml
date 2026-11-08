@@ -2,7 +2,7 @@
 <wayfire>
 	<plugin name="swipe-gestures">
 		<_short>Swipe Gestures</_short>
-		<_long>Touchpad swipes: horizontal turns the cube between workspaces (following the fingers), vertical calls an IPC method (expo, scale), and a second finger count's vertical swipe steps the volume. Horizontal swipes with the volume finger count are left to vswipe.</_long>
+		<_long>Touchpad swipes: horizontal turns the cube between workspaces (following the fingers), vertical calls an IPC method (expo, scale), and a second finger count steps the volume (vertical) or skips media tracks (horizontal).</_long>
 		<category>Desktop</category>
 		<option name="fingers" type="int">
 			<_short>Cube / overview fingers</_short>
@@ -71,6 +71,15 @@
 		<option name="volume_down" type="string">
 			<_short>Volume down command</_short>
 			<default>wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-</default>
+		</option>
+		<option name="media_next" type="string">
+			<_short>Swipe right: media command</_short>
+			<_long>Run once per horizontal swipe with volume_fingers, after trigger_distance. Empty = nothing.</_long>
+			<default>playerctl next</default>
+		</option>
+		<option name="media_prev" type="string">
+			<_short>Swipe left: media command</_short>
+			<default>playerctl previous</default>
 		</option>
 	</plugin>
 </wayfire>

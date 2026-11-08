@@ -27,6 +27,7 @@ rooted at `~` — see **Install** below.
 | Path | Purpose |
 | --- | --- |
 | `.config/hypr/` | Hyprland config (native Lua via `hyprland.lua`), animations, hyprlock, hypridle (+ the Wayfire copies `hypridle-wayfire.conf` / `scripts/idle-wayfire.sh`) |
+| `.config/niri/`, `.config/quickshell-niri/` | niri config (translated from `hyprland.lua`) and its Quickshell bar + dock, ported from the Hyprland shell to niri's IPC event stream |
 | `.config/quickshell/` | Hyprland's Quickshell bar, dock and Mission Control-style workspace overview |
 
 ### Everything else
@@ -34,12 +35,12 @@ rooted at `~` — see **Install** below.
 | Path | Purpose |
 | --- | --- |
 | `.config/kitty/` | Terminal (Mocha colors, 0.9 opacity; `wayfire-profile.py` adds flat-profile padding) |
-| `.tmux.conf`, `.config/tmux/` | tmux keybinds; `flat.conf` theme matching the panel, `accent.sh` follows the accent |
+| `.tmux.conf`, `.config/tmux/` | tmux keybinds; `lavender.conf` theme (default: flat pills in the rounded prompt's lavender colors), `rounded.conf` powerline variant, `flat.conf` theme matching the Wayfire panel with `accent.sh` following the accent |
 | `.claude/statusline.sh` | Claude Code status line in the same pill style |
 | `.config/mako/`, `.config/wofi/`, `.config/wlogout/` | Notifications, launcher, power menu (the `flat` variants are generated from the templates) |
 | `.config/nvim/` | Neovim (native `vim.pack`, no plugin manager) |
 | `.config/yazi/`, `.config/btop/`, `.config/cava/`, `.config/zathura/`, `.config/fastfetch/` | File manager, system monitor, audio visualizer, PDF viewer, fetch |
-| `.config/starship.toml` | Shell prompt |
+| `.config/starship*.toml` | Shell prompt: rounded powerline `starship.toml`/`-compact` (default, lavender), `starship-flat.toml` (`STARSHIP_STYLE=flat`; generated from `wayfire/profiles/templates/`, follows the accent), `-tty` for the console |
 | `.config/systemd/user/` | User units: hypridle kept out of Wayfire (it runs its own), restic backup failure alerts |
 | `.config/CLAUDE.md` | Notes on how the whole setup fits together, for Claude Code |
 | `.zshrc`, `.bashrc`, `.zprofile`, `.bash_profile`, `.vimrc`, `.gitconfig` | Shell/tooling config |
@@ -81,6 +82,7 @@ in `~/.local/lib/wayfire/`).
 | `SUPER + SHIFT + S` | Suspend (then hibernate) |
 | `SUPER + SHIFT + R` | Restart Quickshell |
 | `SUPER + F7` | Toggle the laptop panel |
+| `SUPER + SHIFT + G` | Grab windows left on an unplugged monitor onto this one |
 | `Print` / `SHIFT + Print` / `SUPER + Print` | Screenshot area / full to clipboard, area to `~/Pictures/screenshots` |
 
 tmux uses the default `C-b` prefix, with windows numbered from 1:
@@ -109,7 +111,7 @@ patches its `src/view.rs` to draw a dimmed backdrop (see the comment in
 
 Packages these configs use (all installed on the source machine):
 
-- **Desktop**: `wayfire`, `wayfire-plugins-extra`, `wcm`, `quickshell`,
+- **Desktop**: `wayfire`, `wayfire-plugins-extra`, `quickshell`,
   `swaybg`, `mako`, `wofi`, `wlogout`, `hyprlock`, `hypridle`, `wlopm`
 - **Hyprland fallback**: `hyprland`, `hyprpaper`
 - **Login**: `greetd`, `greetd-tuigreet`, `uwsm`

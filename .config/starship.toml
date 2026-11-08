@@ -3,16 +3,16 @@
 palette = 'catppuccin_mocha'
 
 format = """
-[┌─](rosewater)\
-[](rosewater)\
+[┌─](lavender)\
+[](lavender)\
 $os\
 $username\
-[](bg:flamingo fg:rosewater)\
+[](bg:blue fg:lavender)\
 $directory\
-[](bg:mauve fg:flamingo)\
+[](bg:sapphire fg:blue)\
 $git_branch\
 $git_status\
-[](fg:mauve bg:lavender)\
+[](fg:sapphire bg:teal)\
 $c\
 $rust\
 $golang\
@@ -24,17 +24,17 @@ $kotlin\
 $haskell\
 $python\
 $conda\
-[](fg:lavender bg:surface1)\
+[](fg:teal bg:surface1)\
 $time\
 [](fg:surface1)\
 $cmd_duration\
 $line_break\
-[└─](rosewater)\
+[└─](lavender)\
 $character"""
 
 [os]
 disabled = false
-style = "bg:rosewater fg:crust"
+style = "bg:lavender fg:crust"
 
 [os.symbols]
 Arch = "󰣇"
@@ -42,67 +42,67 @@ Linux = "󰌛"
 
 [username]
 show_always = true
-style_user = "bg:rosewater fg:crust"
-style_root = "bg:rosewater fg:crust"
+style_user = "bg:lavender fg:crust"
+style_root = "bg:lavender fg:crust"
 format = '[ $user ]($style)'
 
 [directory]
-style = "bg:flamingo fg:crust"
+style = "bg:blue fg:crust"
 format = "[ $path ]($style)"
 truncation_length = 3
 truncation_symbol = "…/"
 
 [git_branch]
-style = "bg:mauve"
-format = '[[ $symbol $branch ](fg:crust bg:mauve)]($style)'
+style = "bg:sapphire"
+format = '[[ $symbol $branch ](fg:crust bg:sapphire)]($style)'
 
 [git_status]
-style = "bg:mauve"
-format = '[[($all_status$ahead_behind )](fg:crust bg:mauve)]($style)'
+style = "bg:sapphire"
+format = '[[($all_status$ahead_behind )](fg:crust bg:sapphire)]($style)'
 
 [c]
-style = "bg:lavender"
-format = '[[ $symbol( $version) ](fg:crust bg:lavender)]($style)'
+style = "bg:teal"
+format = '[[ $symbol( $version) ](fg:crust bg:teal)]($style)'
 
 [rust]
-style = "bg:lavender"
-format = '[[ $symbol( $version) ](fg:crust bg:lavender)]($style)'
+style = "bg:teal"
+format = '[[ $symbol( $version) ](fg:crust bg:teal)]($style)'
 
 [golang]
-style = "bg:lavender"
-format = '[[ $symbol( $version) ](fg:crust bg:lavender)]($style)'
+style = "bg:teal"
+format = '[[ $symbol( $version) ](fg:crust bg:teal)]($style)'
 
 [nodejs]
-style = "bg:lavender"
-format = '[[ $symbol( $version) ](fg:crust bg:lavender)]($style)'
+style = "bg:teal"
+format = '[[ $symbol( $version) ](fg:crust bg:teal)]($style)'
 
 [bun]
-style = "bg:lavender"
-format = '[[ $symbol( $version) ](fg:crust bg:lavender)]($style)'
+style = "bg:teal"
+format = '[[ $symbol( $version) ](fg:crust bg:teal)]($style)'
 
 [php]
-style = "bg:lavender"
-format = '[[ $symbol( $version) ](fg:crust bg:lavender)]($style)'
+style = "bg:teal"
+format = '[[ $symbol( $version) ](fg:crust bg:teal)]($style)'
 
 [java]
-style = "bg:lavender"
-format = '[[ $symbol( $version) ](fg:crust bg:lavender)]($style)'
+style = "bg:teal"
+format = '[[ $symbol( $version) ](fg:crust bg:teal)]($style)'
 
 [kotlin]
-style = "bg:lavender"
-format = '[[ $symbol( $version) ](fg:crust bg:lavender)]($style)'
+style = "bg:teal"
+format = '[[ $symbol( $version) ](fg:crust bg:teal)]($style)'
 
 [haskell]
-style = "bg:lavender"
-format = '[[ $symbol( $version) ](fg:crust bg:lavender)]($style)'
+style = "bg:teal"
+format = '[[ $symbol( $version) ](fg:crust bg:teal)]($style)'
 
 [python]
-style = "bg:lavender"
-format = '[[ $symbol( $version)(\($virtualenv\)) ](fg:crust bg:lavender)]($style)'
+style = "bg:teal"
+format = '[[ $symbol( $version)(\($virtualenv\)) ](fg:crust bg:teal)]($style)'
 
 [conda]
-style = "bg:lavender"
-format = '[[ $symbol$environment ](fg:crust bg:lavender)]($style)'
+style = "bg:teal"
+format = '[[ $symbol$environment ](fg:crust bg:teal)]($style)'
 ignore_base = false
 
 [time]
@@ -124,8 +124,8 @@ disabled = false
 
 [character]
 disabled = false
-# success_symbol = '[❯](bold fg:rosewater)'
-success_symbol = '[❯](bold fg:rosewater)'
+# success_symbol = '[❯](bold fg:lavender)'
+success_symbol = '[❯](bold fg:lavender)'
 error_symbol = '[❯](bold fg:red)'
 vimcmd_symbol = '[❮](bold fg:mauve)'
 vimcmd_replace_one_symbol = '[❮](bold fg:mauve)'

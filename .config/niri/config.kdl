@@ -1,0 +1,308 @@
+// niri config -- translated from ~/.config/hypr/hyprland.lua.
+// Catppuccin Mocha, lavender accent. Check after edits: `niri validate`
+// (niri also live-reloads this file on save).
+//
+// Most of hyprland.lua's custom Lua (focus_column fallback, the
+// maximize-column home restore, consume/expel, preset widths) is built
+// into niri's scrolling layout, so it maps to plain actions here.
+//
+// Not carried over (no niri equivalent): pin (Super+Shift+P), the special
+// "magic" workspace (Super+Z), the hold-Super hints, Expo (niri's
+// overview replaces it), inactive-window dim.
+
+// ---- outputs ----
+output "eDP-1" {
+    mode "2560x1600@90.000"
+    scale 1.45
+    position x=1920 y=0
+}
+
+output "DP-2" {
+    mode "1920x1080@120.000"
+    scale 1
+    position x=0 y=0
+}
+
+// ---- input ----
+input {
+    keyboard {
+        xkb {
+            layout "us"
+        }
+        numlock
+    }
+
+    touchpad {
+        tap
+        scroll-factor 0.5
+        // natural-scroll is off unless listed (matches Hyprland)
+    }
+
+    // Hyprland follow_mouse = 1. 0% keeps hovering from scrolling the
+    // tape toward a half-visible column.
+    focus-follows-mouse max-scroll-amount="0%"
+
+    // XF86PowerOff opens wlogout (bound below) instead of niri's default
+    // of suspending.
+    disable-power-key-handling
+}
+
+// ---- look ----
+layout {
+    gaps 10
+    center-focused-column "never"
+    background-color "#1e1e2e"
+
+    // Super+W cycles these (Hyprland's colresize +conf).
+    // Narrow/wide pair is 0.35 + 0.649, not 1/3 + 2/3: the Claude desktop
+    // app has a 600px minimum width, wider than a third of the panel at
+    // scale 1.45 (575px), so a "1/3" Claude column grew to 604px and the
+    // pair overflowed the screen. 0.35 = 604px; 0.649 (not 0.65) leaves
+    // ~1.5px of slack for niri's rounding to whole physical pixels.
+    preset-column-widths {
+        proportion 0.35
+        proportion 0.5
+        proportion 0.649
+        proportion 1.0
+    }
+    default-column-width { proportion 0.5; }
+
+    // Hyprland drew a 2px border, lavender lightened 40% toward white
+    // (#d2d8fe), gradient between 4d and aa alpha.
+    focus-ring {
+        off
+    }
+    border {
+        width 2
+        active-gradient from="#d2d8fe4d" to="#d2d8feaa" angle=45
+        inactive-color "#d2d8fe4d"
+        urgent-color "#f38ba8"
+    }
+
+    // Tabbed columns (Super+T): one segment per window down the left edge
+    // of the column, focused tab in lavender. Hidden while a column has only
+    // one window.
+    tab-indicator {
+        position "left"
+        place-within-column
+        hide-when-single-tab
+        gap 4
+        width 4
+        length total-proportion=0.5
+        gaps-between-tabs 6
+        corner-radius 4
+        active-color "#b4befe"
+        inactive-color "#45475a"
+        urgent-color "#f38ba8"
+    }
+
+    shadow {
+        on
+        softness 10
+        spread 3
+        offset x=0 y=2
+        color "#00000099"
+    }
+}
+
+overview {
+    backdrop-color "#11111b"
+}
+
+cursor {
+    xcursor-theme "Bibata-Modern-Ice"
+    xcursor-size 24
+}
+
+prefer-no-csd
+
+hotkey-overlay {
+    skip-at-startup
+}
+
+screenshot-path "~/Pictures/screenshots/%Y-%m-%d_%H-%M-%S.png"
+
+// Render on the Radeon 680M only; never wake the NVIDIA dGPU (renderD129).
+debug {
+    render-drm-device "/dev/dri/renderD128"
+}
+
+environment {
+    EDITOR "nvim"
+    VISUAL "nvim"
+}
+
+// ---- autostart ----
+// hypridle with the Wayfire copy of the schedule: it turns screens off
+// with wlopm, which niri supports (the Hyprland copy uses hyprctl).
+// The systemd hypridle.service skips niri via its drop-in.
+spawn-at-startup "hypridle" "-c" "/home/schultzh/.config/hypr/hypridle-wayfire.conf"
+spawn-at-startup "gnome-keyring-daemon" "--start" "--components=pkcs11,secrets,ssh"
+spawn-at-startup "clipse" "-listen"
+spawn-sh-at-startup "kitty --class fastfetch-float --directory ~ -o remember_window_size=no -o initial_window_width=105c -o initial_window_height=32c -e sh -c 'fastfetch; exec zsh'"
+// Bar + dock: ~/.config/quickshell-niri (port of the Hyprland shell,
+// fed by `niri msg --json event-stream`).
+spawn-at-startup "quickshell" "-p" "/home/schultzh/.config/quickshell-niri/shell.qml"
+
+// ---- window rules ----
+window-rule {
+    geometry-corner-radius 5
+    clip-to-geometry true
+}
+
+// Hyprland's `floaters` table, plus fastfetch and Discord.
+window-rule {
+    match app-id=r#"^(imv|mpv|kitty-float|yazi-float|clipse-float|fastfetch-float|org\.pulseaudio\.pavucontrol|nm-connection-editor|blueman-manager|io\.github\.kaii_lb\.Overskride|org\.kde\.polkit-kde-authentication-agent-1|discord|vesktop|equibop|WebCord)$"#
+    open-floating true
+}
+
+window-rule {
+    match app-id="^steam$" title="^Friends List$"
+    open-floating true
+}
+
+// Bitwarden extension popup in Brave.
+window-rule {
+    match app-id=r#"^brave-nngceckbapebfimnlniiiahkandclblb"#
+    open-floating true
+    default-column-width { fixed 520; }
+    default-window-height { fixed 650; }
+}
+
+// ---- hidden from screen shares ----
+// Drawn as solid black in screencasts (Discord/OBS/portal shares) while
+// still showing normally on your own screen. "screencast" leaves
+// screenshots alone; "screen-capture" would hide them there too.
+// Bitwarden (extension popup + desktop app) and the clipboard history.
+window-rule {
+    match app-id=r#"^brave-nngceckbapebfimnlniiiahkandclblb"#
+    match app-id=r#"^(Bitwarden|bitwarden)$"#
+    match app-id="^clipse-float$"
+    block-out-from "screencast"
+}
+
+// mako notifications.
+layer-rule {
+    match namespace="^notifications$"
+    block-out-from "screencast"
+}
+
+// ---- binds ----
+binds {
+    Mod+Shift+Slash { show-hotkey-overlay; }
+
+    // apps
+    Mod+Q { spawn "kitty"; }
+    Mod+Shift+Q { spawn "kitty" "--class" "kitty-float" "-o" "remember_window_size=no" "-o" "initial_window_width=105c" "-o" "initial_window_height=32c"; }
+    Mod+E { spawn "kitty" "--class" "yazi-float" "-o" "remember_window_size=no" "-o" "initial_window_width=105c" "-o" "initial_window_height=32c" "-e" "yazi"; }
+    Mod+Shift+V { spawn "kitty" "--class" "clipse-float" "-o" "remember_window_size=no" "-o" "initial_window_width=80c" "-o" "initial_window_height=28c" "-e" "clipse"; }
+    Mod+R { spawn-sh "pkill wofi || wofi --show drun --style ~/.config/wofi/niri.css"; }
+    Mod+B { spawn "overskride"; }
+
+    // session
+    Mod+C { close-window; }
+    Mod+M { quit; }
+    Mod+Escape { spawn-sh "pkill wlogout || wlogout"; }
+    XF86PowerOff { spawn-sh "pkill wlogout || wlogout"; }
+    Mod+Shift+S { spawn "systemctl" "suspend-then-hibernate"; }
+    Mod+Shift+R { spawn-sh "pkill -f '^quickshell -p /home/schultzh/.config/quickshell-niri'; quickshell -p ~/.config/quickshell-niri/shell.qml"; }
+
+    // niri's overview (stands in for the Hyprland shell's Expo)
+    Mod+Space { toggle-overview; }
+    // quickshell-niri sidebar (the bar's Arch tile), on the focused output
+    Mod+A { spawn "quickshell" "ipc" "-p" "/home/schultzh/.config/quickshell-niri/shell.qml" "call" "sidebar" "toggle"; }
+
+    // focus / move: h/l walk columns (onto the next monitor at the ends),
+    // j/k walk the column and fall through to the next workspace.
+    Mod+H { focus-column-or-monitor-left; }
+    Mod+L { focus-column-or-monitor-right; }
+    Mod+J { focus-window-or-workspace-down; }
+    Mod+K { focus-window-or-workspace-up; }
+    Mod+Shift+H { move-column-left-or-to-monitor-left; }
+    Mod+Shift+L { move-column-right-or-to-monitor-right; }
+    Mod+Shift+J { move-window-down-or-to-workspace-down; }
+    Mod+Shift+K { move-window-up-or-to-workspace-up; }
+    Mod+Ctrl+H { consume-or-expel-window-left; }
+    Mod+Ctrl+L { consume-or-expel-window-right; }
+    Mod+Ctrl+J { move-column-to-workspace-down; }
+    Mod+Ctrl+K { move-column-to-workspace-up; }
+
+    // column controls
+    Mod+BracketLeft { consume-or-expel-window-left; }
+    Mod+BracketRight { consume-or-expel-window-right; }
+    // Column as tabs: its windows stack as full-height tabs (Super+J/K
+    // flips between them). Toggle back for the normal vertical split.
+    Mod+T { toggle-column-tabbed-display; }
+    Mod+F { center-column; }
+    Mod+Shift+F { maximize-column; }
+    Mod+Ctrl+F { fullscreen-window; }
+    // App thinks it's fullscreen (YouTube, games) but stays a normal tile.
+    Mod+Alt+F { toggle-windowed-fullscreen; }
+    // Fill the whole work area (no gaps, square corners, bars stay visible).
+    // Same state niri uses when an app opens itself maximized.
+    Mod+Ctrl+Shift+F { maximize-window-to-edges; }
+    Mod+W { switch-preset-column-width; }
+    Mod+Shift+W { switch-preset-column-width-back; }
+    Mod+V { toggle-window-floating; }
+    Mod+Shift+Space { switch-focus-between-floating-and-tiling; }
+    Mod+Home { focus-column-first; }
+    Mod+End { focus-column-last; }
+
+    // workspaces (niri's are dynamic and per-monitor; numbers are indices)
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+    Mod+5 { focus-workspace 5; }
+    Mod+6 { focus-workspace 6; }
+    Mod+7 { focus-workspace 7; }
+    Mod+8 { focus-workspace 8; }
+    Mod+9 { focus-workspace 9; }
+    Mod+0 { focus-workspace 10; }
+    Mod+Shift+1 { move-column-to-workspace 1; }
+    Mod+Shift+2 { move-column-to-workspace 2; }
+    Mod+Shift+3 { move-column-to-workspace 3; }
+    Mod+Shift+4 { move-column-to-workspace 4; }
+    Mod+Shift+5 { move-column-to-workspace 5; }
+    Mod+Shift+6 { move-column-to-workspace 6; }
+    Mod+Shift+7 { move-column-to-workspace 7; }
+    Mod+Shift+8 { move-column-to-workspace 8; }
+    Mod+Shift+9 { move-column-to-workspace 9; }
+    Mod+Shift+0 { move-column-to-workspace 10; }
+    Mod+Tab { focus-workspace-down; }
+    Mod+Shift+Tab { focus-workspace-up; }
+    Mod+Grave { focus-workspace-previous; }
+
+    // monitors
+    Mod+Comma { focus-monitor-left; }
+    Mod+Period { focus-monitor-right; }
+    Mod+Shift+Comma { move-workspace-to-monitor-left; }
+    Mod+Shift+Period { move-workspace-to-monitor-right; }
+    Mod+F7 allow-when-locked=true { spawn "/home/schultzh/.config/niri/edp-toggle"; }
+
+    // mouse: wheel walks columns, Shift+wheel workspaces, side buttons too.
+    // (Mod+left-drag moves and Mod+right-drag resizes by default.)
+    Mod+WheelScrollDown { focus-column-right; }
+    Mod+WheelScrollUp { focus-column-left; }
+    Mod+Shift+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
+    Mod+Shift+WheelScrollUp cooldown-ms=150 { focus-workspace-up; }
+    Mod+MouseBack { focus-column-left; }
+    Mod+MouseForward { focus-column-right; }
+
+    // screenshots: region / whole screen (both also copy to the clipboard)
+    Print { screenshot; }
+    Shift+Print { screenshot-screen; }
+    Mod+Print { screenshot; }
+
+    // media keys
+    XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"; }
+    XF86AudioMute allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
+    XF86AudioMicMute allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
+    XF86MonBrightnessUp allow-when-locked=true { spawn "brightnessctl" "-e4" "-n2" "set" "5%+"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "brightnessctl" "-e4" "-n2" "set" "5%-"; }
+    XF86AudioNext allow-when-locked=true { spawn "playerctl" "next"; }
+    XF86AudioPrev allow-when-locked=true { spawn "playerctl" "previous"; }
+    XF86AudioPlay allow-when-locked=true { spawn "playerctl" "play-pause"; }
+    XF86AudioPause allow-when-locked=true { spawn "playerctl" "play-pause"; }
+}

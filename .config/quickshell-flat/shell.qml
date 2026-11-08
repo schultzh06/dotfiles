@@ -37,13 +37,17 @@ ShellRoot {
             // exclusive zone anyway, so it stays put while hidden.
             WlrLayershell.layer: WlrLayer.Overlay
 
-            // A fullscreen window showing on this output's current workspace:
-            // slide the panel off the bottom edge (its mask region goes with
-            // it, so nothing is clickable there), and back when that window
-            // leaves fullscreen, minimizes, or the workspace changes -- or
-            // while the sidebar (or a menu) is open over it on this screen.
-            readonly property bool fullscreenShown: Wayfire.viewsOnActiveWorkspace(modelData.name)
-                .some(v => v.fullscreen && !v.minimized)
+            // This output's focused window (see Wayfire.focusedOn) is
+            // fullscreen: slide the panel off the bottom edge (its mask
+            // region goes with it, so nothing is clickable there), and back
+            // when that window leaves fullscreen, minimizes, loses focus to
+            // another window here (alt-tab to a window over it), or the
+            // workspace changes -- or while the sidebar (or a menu) is open
+            // over it on this screen.
+            readonly property bool fullscreenShown: {
+                var v = Wayfire.focusedOn(modelData.name);
+                return v !== null && v.fullscreen;
+            }
             readonly property bool panelHidden: fullscreenShown
                 && SidebarState.openOn !== modelData.name && MenuState.screenName !== modelData.name
             onFullscreenShownChanged: {

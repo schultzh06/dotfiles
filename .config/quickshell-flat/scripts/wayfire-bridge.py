@@ -103,6 +103,7 @@ def snapshot(cmd):
             "wsX": wx, "wsY": wy,
             "activated": bool(v.get("activated")), "minimized": bool(v.get("minimized")),
             "fullscreen": bool(v.get("fullscreen")),
+            "sticky": bool(v.get("sticky")), "onTop": bool(v.get("always-on-top")),
             "focusTs": v.get("last-focus-timestamp") or 0,
         })
     views.sort(key=lambda v: v["id"])

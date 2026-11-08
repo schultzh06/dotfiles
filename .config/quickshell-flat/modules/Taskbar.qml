@@ -162,6 +162,19 @@ Row {
                 }
             }
 
+            // Corner badges when any of its windows here is always on top
+            // (pin, right) or sticky (∞, left).
+            StateBadge {
+                kind: "onTop"
+                active: button.liveViews.some(v => v.onTop)
+                anchors { horizontalCenter: iconBox.right; verticalCenter: iconBox.top; verticalCenterOffset: 2 }
+            }
+            StateBadge {
+                kind: "sticky"
+                active: button.liveViews.some(v => v.sticky)
+                anchors { horizontalCenter: iconBox.left; verticalCenter: iconBox.top; verticalCenterOffset: 2 }
+            }
+
             // One segment per window, up to 3.
             Row {
                 id: segments

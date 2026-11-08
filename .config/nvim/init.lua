@@ -62,7 +62,14 @@ end
 -- descs; this has to be set before vim.pack.add loads the plugin.
 vim.g.tmux_navigator_no_mappings = 1
 
+-- nvim-tree replaces netrw; netrw has to be disabled before any plugin
+-- loads or it hijacks directory buffers first.
+vim.g.loaded_netrw = 1
+vim.g.loaded_netrwPlugin = 1
+
 vim.pack.add({
+    "https://github.com/stevearc/conform.nvim",
+    "https://github.com/nvim-tree/nvim-tree.lua",
     "https://github.com/christoomey/vim-tmux-navigator",
     "https://github.com/catppuccin/nvim",
     "https://github.com/ibhagwan/fzf-lua",
@@ -72,10 +79,18 @@ vim.pack.add({
     "https://github.com/lewis6991/gitsigns.nvim",
     "https://github.com/folke/which-key.nvim",
     "https://github.com/nvim-mini/mini.icons",
+    "https://github.com/nvim-mini/mini.pairs",
+    "https://github.com/nvim-mini/mini.surround",
 })
 
 require("mini.icons").setup()
 MiniIcons.mock_nvim_web_devicons() -- fzf-lua & others get icons too
+
+-- Auto-close brackets/quotes; typing the closer when it's already next just steps over it.
+require("mini.pairs").setup()
+-- sa/sd/sr/sf/sh = add/delete/replace/find/highlight surrounding.
+-- Note: this takes over built-in `s` (substitute char); `cl` does the same thing.
+require("mini.surround").setup()
 
 -- ---- colorscheme ----
 require("catppuccin").setup({
@@ -106,6 +121,17 @@ autocmd("FileType", {
 
 require("render-markdown").setup({})
 
+-- ---- file tree ----
+-- Icons come from mini.icons' nvim-web-devicons mock above.
+require("nvim-tree").setup({
+    view = { width = 25 },
+    -- Keep whatever width you dragged/resized to instead of snapping back on every file open.
+    actions = { open_file = { resize_window = false } },
+    renderer = { group_empty = true },        -- show a/b/c as one row when a and b only hold one dir
+    update_focused_file = { enable = true },  -- tree follows the current buffer
+    filters = { dotfiles = false, git_ignored = false },
+})
+
 -- =====================================================================
 -- LSP
 -- =====================================================================
@@ -115,14 +141,26 @@ require("render-markdown").setup({})
 -- :checkhealth vim.lsp shows what's actually running.
 
 -- Teach lua_ls about the Neovim runtime: removes "undefined global vim"
--- and gives real completion/hover docs for the vim.* API.
+-- and gives real completion/hover docs for the vim.* API. Only for Lua
+-- projects without their own .luarc.json -- a LÖVE game (or any other
+-- runtime) configures its own libraries there, and the vim.* API would
+-- just be wrong completions. Pattern from nvim-lspconfig's lua_ls docs.
 vim.lsp.config("lua_ls", {
-    settings = {
-        Lua = {
+    on_init = function(client)
+        if client.workspace_folders then
+            local path = client.workspace_folders[1].name
+            if path ~= vim.fn.stdpath("config")
+                and (vim.uv.fs_stat(path .. "/.luarc.json") or vim.uv.fs_stat(path .. "/.luarc.jsonc"))
+            then
+                return
+            end
+        end
+        client.config.settings.Lua = vim.tbl_deep_extend("force", client.config.settings.Lua, {
             runtime = { version = "LuaJIT" },
             workspace = { library = { vim.env.VIMRUNTIME }, checkThirdParty = false },
-        },
-    },
+        })
+    end,
+    settings = { Lua = {} },
 })
 
 vim.lsp.enable({
@@ -184,18 +222,40 @@ vim.diagnostic.config({
     float = { border = "rounded" },
 })
 
--- ---- format on save ----
--- Only calls the formatter when an attached client supports formatting,
--- so saving markdown/text/etc. doesn't print "no matching language
--- servers" every time. Toggle with <leader>uf.
+-- ---- sessions (for tmux-resurrect) ----
+-- resurrect reopens nvim with `nvim -S` when the pane's dir has a Session.vim.
+-- Opt-in per project: run :mksession once there, and from then on the
+-- session is refreshed on every quit. Dirs without one are left untouched,
+-- so this never drops Session.vim files into random repos.
+autocmd("VimLeavePre", {
+    callback = function()
+        if vim.fn.filereadable("Session.vim") == 1 then
+            vim.cmd("mksession!")
+        end
+    end,
+})
+
+-- ---- format on save (conform) ----
+-- conform runs real CLI formatters so the editor and the command line
+-- agree. Filetypes without one listed fall back to LSP formatting, which
+-- keeps the old behaviour for ruff/gopls/clangd/etc. Toggle with <leader>uf.
+--
+-- stylua only runs where a stylua.toml/.stylua.toml exists (require_cwd);
+-- without one it would reformat with its own defaults (tabs). Lua files
+-- elsewhere, like this config, fall back to lua_ls's formatter as before.
 vim.g.autoformat = true
 
-autocmd("BufWritePre", {
-    callback = function(args)
+require("conform").setup({
+    formatters_by_ft = {
+        lua = { "stylua" },
+    },
+    formatters = {
+        stylua = { require_cwd = true },
+    },
+    default_format_opts = { lsp_format = "fallback" },
+    format_on_save = function()
         if not vim.g.autoformat then return end
-        local clients = vim.lsp.get_clients({ bufnr = args.buf, method = "textDocument/formatting" })
-        if #clients == 0 then return end
-        vim.lsp.buf.format({ bufnr = args.buf, async = false, timeout_ms = 2000 })
+        return { timeout_ms = 2000 }
     end,
 })
 
@@ -327,6 +387,9 @@ map("n", "<leader>fk", function()
         },
     })
 end, "Keys (mappings + built-ins)")
+
+-- ---- file tree ----
+map("n", "<leader>e", "<cmd>NvimTreeFindFileToggle<cr>", "File tree (reveal current file)")
 
 -- ---- LSP ----
 map("n", "gd", vim.lsp.buf.definition, "Go to definition")
