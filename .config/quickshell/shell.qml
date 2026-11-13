@@ -3,10 +3,46 @@
 
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import QtQuick
+import "./modules" as Modules
 
 ShellRoot {
+    // Animated aurora wallpaper (desktop only, see Theme.shaderWallpaper):
+    // full-screen, click-through, on the Background layer. Own namespace so
+    // the bar's blur layer rule doesn't touch it. Frozen while this monitor's
+    // workspace has a fullscreen window, or when toggled off
+    // (`qs ipc call wallpaper toggle`).
+    Variants {
+        model: Theme.shaderWallpaper ? Quickshell.screens : []
+        PanelWindow {
+            id: wallpaperWindow
+            required property var modelData
+            screen: modelData
+            anchors { top: true; bottom: true; left: true; right: true }
+            implicitWidth: modelData ? modelData.width : 0
+            implicitHeight: modelData ? modelData.height : 0
+            exclusiveZone: -1
+            color: Theme.crust
+            focusable: false
+            mask: Region {}
+            WlrLayershell.layer: WlrLayer.Background
+            WlrLayershell.namespace: "quickshell-wallpaper"
+
+            readonly property var hyprMonitor: Hyprland.monitorFor(modelData)
+            readonly property bool fullscreenShown: !!(hyprMonitor && hyprMonitor.activeWorkspace
+                && hyprMonitor.activeWorkspace.hasFullscreen)
+
+            Modules.Wallpaper {
+                anchors.fill: parent
+                syncKey: modelData ? modelData.name : ""
+                // Expo draws its own (slowed) copy over this one while open.
+                running: WallpaperState.animate && !wallpaperWindow.fullscreenShown && !ExpoState.shown
+            }
+        }
+    }
+
     IpcHandler {
         target: "expo"
         function toggle(): string { ExpoState.toggle(); return "ok"; }
@@ -68,8 +104,15 @@ ShellRoot {
             // dimensions to the screen explicitly sidesteps that.
             implicitWidth: modelData ? modelData.width : 0
             implicitHeight: modelData ? modelData.height : 0
-            visible: ExpoState.shown
-            exclusiveZone: 0
+            // Stays mapped through the close animation (Expo.alive).
+            visible: expo.alive
+            // Whole screen, over the bar and dock (Overlay layer): the open
+            // animation zooms out of the real desktop, bar included.
+            exclusiveZone: -1
+            WlrLayershell.layer: WlrLayer.Overlay
+            // Click-through while animating closed.
+            mask: ExpoState.shown ? null : emptyRegion
+            Region { id: emptyRegion }
             color: "transparent"
             // Distinct namespace so hyprland.lua's blur-quickshell layer
             // rule (tuned for the thin, mostly-static bar/dock) doesn't
@@ -105,6 +148,7 @@ ShellRoot {
             WlrLayershell.keyboardFocus: ExpoState.shown ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
             Expo {
+                id: expo
                 anchors.fill: parent
                 screen: modelData
             }

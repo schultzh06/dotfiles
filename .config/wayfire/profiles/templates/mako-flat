@@ -11,7 +11,8 @@ padding=12,14
 border-size=2
 border-radius=0
 
-background-color=#181825
+# 80% mantle; Wayfire blurs behind it (flat.ini [blur], app_id "notifications").
+background-color=#181825cc
 text-color=#cdd6f4
 border-color=@accent@
 progress-color=over #313244

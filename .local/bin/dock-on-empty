@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+declare -A PID MODE
+
+BASE=(-m -i 40 -mb 10 -lp start -ico start-here-archlinux -c 'wofi --show drun')
+
+launch() {
+  local mon=$1 mode=$2
+  if [ "$mode" = r ]; then
+    nwg-dock-hyprland "${BASE[@]}" -r -o "$mon" &
+  else
+    nwg-dock-hyprland "${BASE[@]}" -d -hd 0 -o "$mon" &
+  fi
+  PID[$mon]=$!; MODE[$mon]=$mode
+}
+
+stop() {
+  [ -n "${PID[$1]}" ] && kill "${PID[$1]}" 2>/dev/null
+  unset "PID[$1]" "MODE[$1]"
+}
+
+swap() {
+  local mon=$1 want=$2 old=${PID[$mon]}
+  if [ "$want" = d ]; then
+    launch "$mon" d
+    ( sleep 1.2; kill "$old" 2>/dev/null ) &   # old still up, new already hid
+  else
+    kill "$old" 2>/dev/null                     # occupied→empty: kill first
+    launch "$mon" r
+  fi
+}
+
+update() {
+  local mons wss mon ws spec n want
+  mons=$(hyprctl monitors -j); wss=$(hyprctl workspaces -j)
+  local -A seen=()
+  while IFS=$'\t' read -r mon ws spec; do
+    seen[$mon]=1
+    n=$(jq --argjson id "$ws" '[.[]|select(.id==$id)|.windows]|first // 0' <<<"$wss")
+    want=d
+    [ "$n" -eq 0 ] && [ -z "$spec" ] && want=r
+    if [ "${MODE[$mon]}" != "$want" ] || ! kill -0 "${PID[$mon]}" 2>/dev/null; then
+            if [ "${MODE[$mon]}" != "$want" ] || ! kill -0 "${PID[$mon]}" 2>/dev/null; then
+            if [ -n "${PID[$mon]}" ] && kill -0 "${PID[$mon]}" 2>/dev/null; then
+                swap "$mon" "$want"
+            else
+                launch "$mon" "$want"
+            fi
+        fi
+    fi
+  done < <(jq -r '.[] | [.name, (.activeWorkspace.id|tostring), (.specialWorkspace.name // "")] | @tsv' <<<"$mons")
+  for mon in "${!PID[@]}"; do [ -z "${seen[$mon]}" ] && stop "$mon"; done
+}
+
+trap 'for m in "${!PID[@]}"; do stop "$m"; done' EXIT INT TERM
+
+update
+while read -r ev; do
+  case "$ev" in
+    workspace*|focusedmon*|openwindow*|closewindow*|movewindow*|monitor*|createworkspace*|destroyworkspace*|activespecial*)
+      update ;;
+  esac
+done < <(socat -U - UNIX-CONNECT:"$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock")

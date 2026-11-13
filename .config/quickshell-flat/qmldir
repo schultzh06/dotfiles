@@ -9,5 +9,9 @@ singleton IdleState 1.0 IdleState.qml
 singleton SidebarState 1.0 SidebarState.qml
 singleton MenuState 1.0 MenuState.qml
 singleton PreviewState 1.0 PreviewState.qml
+singleton OsdState 1.0 OsdState.qml
 Panel 1.0 Panel.qml
 Sidebar 1.0 Sidebar.qml
+singleton LockState 1.0 LockState.qml
+LockScreen 1.0 LockScreen.qml
+singleton WallpaperState 1.0 WallpaperState.qml

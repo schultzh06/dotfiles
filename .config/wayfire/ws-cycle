@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Step to the next/previous workspace on the focused output, in reading order.
+
+  ws-cycle next|prev
+
+Walks the whole grid row by row (end of a row continues on the next one) and
+wraps around at the ends. Uses vswitch/set-workspace, so it gets vswitch's
+normal slide animation.
+"""
+import json
+import os
+import socket
+import struct
+import sys
+
+
+def call(sock, method, data=None):
+    msg = json.dumps({"method": method, "data": data or {}}).encode()
+    sock.sendall(struct.pack("<I", len(msg)) + msg)
+    hdr = b""
+    while len(hdr) < 4:
+        hdr += sock.recv(4 - len(hdr))
+    (n,) = struct.unpack("<I", hdr)
+    body = b""
+    while len(body) < n:
+        body += sock.recv(n - len(body))
+    return json.loads(body)
+
+
+def main():
+    step = -1 if len(sys.argv) > 1 and sys.argv[1] == "prev" else 1
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.connect(os.environ["WAYFIRE_SOCKET"])
+
+    out = call(sock, "window-rules/get-focused-output")["info"]
+    ws = out["workspace"]
+    w, h = ws["grid_width"], ws["grid_height"]
+    idx = (ws["y"] * w + ws["x"] + step) % (w * h)
+    call(sock, "vswitch/set-workspace",
+         {"x": idx % w, "y": idx // w, "output-id": out["id"]})
+
+
+if __name__ == "__main__":
+    main()

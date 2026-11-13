@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Toggle wlogout (flat style) with its buttons on the focused output.
+
+  power-menu        (command_power_menu in wayfire.ini / flat.ini, and the
+                     quickshell-flat panel's power tile)
+
+wlogout dims every monitor but only puts the buttons on its "primary" one
+(-P <gdk monitor index>), with one grid layout for all. So this picks the
+focused output (Wayfire IPC), maps it to GDK's monitor index by position, and
+sizes the grid for that output's shape: the default 3x2 on landscape, 2x3
+with near-square buttons on portrait (DP-2), where 3 columns came out as
+tall thin strips.
+
+Uses wlogout/layout-flat: the shared layout, but Suspend goes through
+quickshell-flat/scripts/suspend.sh (lock first, then sleep).
+"""
+import glob
+import json
+import os
+import socket
+import struct
+import subprocess
+import sys
+
+HOME = os.path.expanduser("~")
+CSS = HOME + "/.config/wlogout/flat.css"
+LAYOUT = HOME + "/.config/wlogout/layout-flat"
+
+
+def focused_output():
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())
+    display = os.environ.get("WAYLAND_DISPLAY", "wayland-1")
+    path = os.environ.get("WAYFIRE_SOCKET") or next(
+        iter(glob.glob(os.path.join(runtime, "wayfire-%s-*.socket" % display))), None)
+    if not path:
+        return None
+    try:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(1)
+            s.connect(path)
+            body = json.dumps({"method": "window-rules/get-focused-output", "data": {}}).encode()
+            s.sendall(struct.pack("<I", len(body)) + body)
+            n = struct.unpack("<I", s.recv(4))[0]
+            data = b""
+            while len(data) < n:
+                data += s.recv(n - len(data))
+        return json.loads(data)["info"]["geometry"]
+    except (OSError, ValueError, KeyError, struct.error):
+        return None
+
+
+def gdk_index(geo):
+    import gi
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk
+    display = Gdk.Display.get_default()
+    for i in range(display.get_n_monitors()):
+        g = display.get_monitor(i).get_geometry()
+        if (g.x, g.y) == (int(geo["x"]), int(geo["y"])):
+            return i
+    return None
+
+
+def main():
+    # Toggle: a second press closes it.
+    if subprocess.run(["pkill", "-x", "wlogout"]).returncode == 0:
+        return
+
+    args = ["wlogout", "-C", CSS]
+    if os.path.exists(LAYOUT):
+        args += ["-l", LAYOUT]
+
+    geo = focused_output()
+    if geo:
+        index = gdk_index(geo)
+        if index is not None:
+            args += ["-P", str(index)]
+        w, h = geo["width"], geo["height"]
+        if h > w:
+            # 2 columns x 3 rows, buttons roughly square: on 1080x1920 the
+            # margins leave 680x1040, i.e. ~320x327 per button.
+            mx, my = round(w * 0.185), round(h * 0.23)
+            args += ["-b", "2", "-L", str(mx), "-R", str(mx), "-T", str(my), "-B", str(my)]
+        else:
+            args += ["-b", "3"]
+
+    os.execvp(args[0], args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

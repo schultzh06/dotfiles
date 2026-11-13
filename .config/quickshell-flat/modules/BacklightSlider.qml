@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "../"
 
-// SliderRow bound to a brightnessctl device ("" = the default backlight).
+// SliderRow bound to a brightnessctl device ("" = the first backlight-class device).
 // Polls while visible (sysfs has no change notifications); hidden if the
 // device doesn't exist. Devices with only a few levels (the keyboard
 // backlight's max is 2) snap to them instead of sliding freely.
@@ -13,7 +13,7 @@ SliderRow {
     property bool found: false
     visible: found
 
-    readonly property var deviceArgs: device ? ["-d", device] : []
+    readonly property var deviceArgs: device ? ["-d", device] : ["-c", "backlight"]
 
     onMoved: (v) => {
         root.value = v;

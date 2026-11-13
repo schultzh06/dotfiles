@@ -9,9 +9,10 @@ Small Wayfire plugin for touchpad swipes Wayfire can't bind by itself
 | `fingers` up | `up_method` over IPC (default `expo/toggle`) |
 | `fingers` down | `down_method` (default `scale/toggle`) |
 | `volume_fingers` (4) up/down | runs `volume_up` / `volume_down` once per `volume_step_distance` of travel |
+| `volume_fingers` right/left | runs `media_next` / `media_prev` (playerctl) once per swipe |
 
-Four-finger left/right is left to vswipe; keep `vswipe/fingers` = `volume_fingers`
-and `vswipe/enable_vertical = false`, or both act on the same swipe.
+vswipe stays loaded but must not take `volume_fingers` swipes: keep
+`vswipe/enable_horizontal` and `enable_vertical` false, or both act on the same swipe.
 
 The cube is driven through its private `cube_control_signal` (the idle
 screensaver's hook), whose struct is copied into `swipe-gestures.cpp` --

@@ -16,7 +16,8 @@ Rectangle {
     required property var screen
     signal closeRequested()
 
-    color: Theme.mantle
+    // Same translucency as the panel (Theme.panelOpacityFor).
+    color: Theme.alpha(Theme.mantle, Theme.panelOpacityFor(root.screen))
     border.width: 2
     border.color: Theme.accent
 
@@ -188,6 +189,7 @@ Rectangle {
                 Tile { label: "Power profile"; Modules.PowerProfile { underline: false; idleColor: "transparent" } }
                 Tile { label: "Idle / sleep"; Modules.Idle { underline: false; idleColor: "transparent" } }
                 Tile { label: "Bluetooth"; Modules.BluetoothPill { underline: false; idleColor: "transparent" } }
+                Tile { visible: Theme.shaderWallpaper; label: "Live wallpaper"; Modules.WallpaperToggle { underline: false; idleColor: "transparent" } }
             }
 
             // ---- sliders ----

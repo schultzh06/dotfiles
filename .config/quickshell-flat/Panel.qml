@@ -3,14 +3,17 @@ import QtQuick.Layouts
 import "./modules" as Modules
 
 // The flat profile's single bottom panel (replaces the macOS profile's top
-// bar + dock). Left: Arch tile (sidebar), now-playing, quick toggles, clipboard, tray.
-// Middle: taskbar. Right: compact stats, sound, network, battery, clock,
-// power. Solid, full width; the sidebar holds the expanded versions.
+// bar + dock). Left: Arch tile (sidebar), now-playing, quick toggles, clipboard,
+// tray menu. Middle: taskbar. Right: compact stats, sound, network, battery,
+// clock. Solid, full width; the sidebar holds the expanded versions.
 // Pill underlines run through the Mocha palette left to right (red ->
 // mauve) instead of all using the accent; the taskbar keeps the accent.
+// On a portrait screen (`compact`) the stats pill is dropped (the sidebar
+// has it) and now-playing, network and the clock shrink to glyphs/time.
 Item {
     id: panel
     required property var screen
+    readonly property bool compact: Theme.isPortrait(screen)
 
     // Fixed to the visible panel height, bottom-anchored within a taller
     // panel window -- see Theme.tooltipReserve; tooltips paint upwards into
@@ -19,7 +22,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: Theme.mantle
+        color: Theme.alpha(Theme.mantle, Theme.panelOpacityFor(panel.screen))
     }
     Rectangle {
         anchors { left: parent.left; right: parent.right; top: parent.top }
@@ -28,10 +31,11 @@ Item {
     }
 
     RowLayout {
+        id: leftGroup
         anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
         spacing: 6
         Modules.ArchMenu {}
-        Modules.NowPlaying { underlineColor: Theme.red }
+        Modules.NowPlaying { underlineColor: Theme.red; compact: panel.compact }
 
         // The quick toggles share one pill (and one underline) so they read
         // as a single group rather than four separate items.
@@ -57,23 +61,26 @@ Item {
             }
         }
         Modules.Clipboard { underlineColor: Theme.yellow }
-
-        Modules.Tray {}
+        Modules.TrayMenu {}
     }
 
+    // Centred, but pushed aside rather than overlapping a side group when
+    // the panel is narrow (portrait).
     Modules.Taskbar {
-        anchors.centerIn: parent
+        anchors.verticalCenter: parent.verticalCenter
+        x: Math.round(Math.max(leftGroup.x + leftGroup.width + 6,
+            Math.min((panel.width - width) / 2, rightGroup.x - width - 6)))
         screenName: panel.screen.name
     }
 
     RowLayout {
+        id: rightGroup
         anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
         spacing: 6
-        Modules.StatsPill { underlineColor: Theme.green }
+        Modules.StatsPill { underlineColor: Theme.green; visible: !panel.compact }
         Modules.Volume { underlineColor: Theme.teal }
-        Modules.Network { underlineColor: Theme.blue }
+        Modules.Network { underlineColor: Theme.blue; compact: panel.compact }
         Modules.Battery { underlineColor: Theme.lavender }
-        Modules.PanelClock { underlineColor: Theme.mauve }
-        Modules.PowerButton {}
+        Modules.PanelClock { underlineColor: Theme.mauve; compact: panel.compact }
     }
 }

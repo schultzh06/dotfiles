@@ -98,6 +98,13 @@ Rectangle {
                         text: card.modelData.title || "(untitled)"
                     }
 
+                    Row {
+                        anchors { top: parent.top; right: parent.right; margins: 5 }
+                        spacing: 3
+                        StateBadge { kind: "sticky"; active: card.modelData.sticky }
+                        StateBadge { kind: "onTop"; active: card.modelData.onTop }
+                    }
+
                     MouseArea {
                         id: cardMouse
                         anchors.fill: parent

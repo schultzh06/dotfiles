@@ -8,6 +8,7 @@ singleton DockState 1.0 DockState.qml
 singleton WindowFocus 1.0 WindowFocus.qml
 singleton VpnState 1.0 VpnState.qml
 singleton IdleState 1.0 IdleState.qml
+singleton WallpaperState 1.0 WallpaperState.qml
 Bar 1.0 Bar.qml
 Dock 1.0 Dock.qml
 Expo 1.0 Expo.qml

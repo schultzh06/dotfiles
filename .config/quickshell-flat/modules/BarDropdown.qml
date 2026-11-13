@@ -10,6 +10,9 @@ import "../"
 // states -- drawn below a divider, never ticked.
 //
 // Each option: { key, label, glyph (codepoint), color?, action? }
+// `body` (a Component) is drawn below the options instead/as well, for
+// menus that aren't a list of states (e.g. TrayMenu); it gets the
+// column's width.
 //
 // It's its own Overlay-layer window registered in MenuState (like the
 // taskbar's TaskMenu), not a grabFocus PopupWindow: Wayfire didn't reliably
@@ -21,6 +24,10 @@ PanelWindow {
     required property Item anchorItem
     property var options: []
     property var currentKey
+    property Component body: null
+    // Center over the pill (all current dropdowns); false lines up the
+    // right edges instead.
+    property bool centered: true
 
     signal selected(var option)
 
@@ -33,8 +40,8 @@ PanelWindow {
         MenuState.toggleDropdown(anchorItem, win && win.screen ? win.screen.name : "");
     }
 
-    // Right edge lined up with the pill's, bottom edge just above its top,
-    // in screen coordinates. Layer-shell gives no window position, so it's
+    // Centered over the pill (or right edges lined up, see `centered`),
+    // bottom edge just above its top, in screen coordinates. Layer-shell gives no window position, so it's
     // derived from the owning window's own anchors/margins (the panel and
     // the sidebar are both anchored bottom-left). Captured on open: the
     // sidebar can scroll, so it isn't a live binding.
@@ -48,8 +55,9 @@ PanelWindow {
             : win.anchors.right ? sw - win.width - win.margins.right : (sw - win.width) / 2;
         var winY = win.anchors.bottom ? sh - win.height - win.margins.bottom
             : win.anchors.top ? win.margins.top : (sh - win.height) / 2;
-        var p = anchorItem.mapToItem(null, anchorItem.width, 0);
-        _left = Math.max(6, Math.min(winX + p.x - implicitWidth, sw - implicitWidth - 6));
+        var p = anchorItem.mapToItem(null, centered ? anchorItem.width / 2 : anchorItem.width, 0);
+        var left = winX + p.x - (centered ? implicitWidth / 2 : implicitWidth);
+        _left = Math.round(Math.max(6, Math.min(left, sw - implicitWidth - 6)));
         _bottom = sh - (winY + p.y) + 6;
     }
     onOpenChanged: if (open) place()
@@ -149,6 +157,12 @@ PanelWindow {
         Repeater {
             model: menu.actionOptions
             delegate: Option {}
+        }
+
+        Loader {
+            active: menu.body !== null
+            width: menuColumn.width
+            sourceComponent: menu.body
         }
     }
 }

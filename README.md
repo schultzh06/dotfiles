@@ -1,10 +1,16 @@
 # dotfiles
 
-Personal dotfiles for an Arch Linux laptop (Lenovo Slim Pro 7, Radeon 680M +
-RTX 3050) running **Wayfire** with a hand-built [Quickshell](https://quickshell.org)
+Personal dotfiles for an Arch Linux desktop (Ryzen 9 9900X, RX 9070 XT; a
+1080p 240 Hz main monitor plus a 1080p 144 Hz one in portrait) running **Wayfire** with a hand-built [Quickshell](https://quickshell.org)
 panel and sidebar. Everything is styled in Catppuccin Mocha with one switchable
 accent color that the whole desktop follows live. Hyprland is still set up as a
 fallback session.
+
+> **Branches:** `main` is the desktop. The setup started on a laptop (Lenovo
+> Slim Pro 7, Radeon 680M + RTX 3050); that version lives on the `laptop`
+> branch. A few laptop bits are still on `main` and do nothing here (the
+> internal-panel toggle, brightness / keyboard-backlight sliders that hide
+> without a backlight device, battery idle timings).
 
 Tracked with a [bare git repo](https://www.atlassian.com/git/tutorials/dotfiles)
 rooted at `~` — see **Install** below.
@@ -19,8 +25,12 @@ rooted at `~` — see **Install** below.
 | `.config/wayfire/wf-profile` | Profile + accent switcher: `wf-profile flat`, `wf-profile accent <mocha color>`, `wf-profile restart-shell` |
 | `.config/wayfire/profiles/` | `flat.ini` (keys written into `wayfire.ini`, `@accent@` filled in), the current `accent`, and `templates/` that render accent-colored mako/wofi/wlogout styles |
 | `.config/wayfire/plugins/` | Custom C++ Wayfire plugins: `layer-slide` (slide/fade animations for layer-shell surfaces, genie minimize) and `swipe-gestures` |
-| `.config/wayfire/edp-toggle`, `cube-goto` | Toggle the laptop panel on/off; rotate the cube straight to workspace N |
-| `.config/quickshell-flat/` | The shell: bottom panel (now playing, quick toggles, taskbar, stats, tray, clock) and a slide-out sidebar (media, toggles, sliders, system graphs, apps, notifications, power). See its `CLAUDE.md` for architecture notes |
+| `.config/wayfire/ws-cycle` | `SUPER + Tab`: next/previous workspace through the 3×3 grid in reading order, wrapping around |
+| `.config/wayfire/grab-stranded` | Moves windows left on an unplugged monitor onto the focused one |
+| `.config/wayfire/xwayland-cursor` | Gives XWayland a themed root cursor (X clients without their own cursor otherwise show the built-in X) |
+| `.config/wayfire/edp-toggle`, `cube-goto` | Laptop leftovers, unbound: internal panel toggle; rotate the cube to workspace N |
+| `.config/wayfire/power-menu` | Opens wlogout with its buttons on the focused monitor (2×3 grid on the portrait screen) and `wlogout/layout-flat`, whose Suspend goes through `quickshell-flat/scripts/suspend.sh` (lock fully drawn before sleeping) |
+| `.config/quickshell-flat/` | The shell: bottom panel (now playing, quick toggles, taskbar, stats, tray, clock), a slide-out sidebar (media, toggles, sliders, system graphs, apps, notifications, power), a volume OSD, a lock screen (hypridle's Wayfire lock_cmd; hyprlock is the fallback), and an animated, music-reactive shader wallpaper (`shaders/`). See its `CLAUDE.md` for architecture notes |
 
 ### Hyprland (fallback)
 
@@ -36,11 +46,11 @@ rooted at `~` — see **Install** below.
 | `.config/kitty/` | Terminal (Mocha colors, 0.9 opacity; `wayfire-profile.py` adds flat-profile padding) |
 | `.tmux.conf`, `.config/tmux/` | tmux keybinds; `flat.conf` theme matching the panel, `accent.sh` follows the accent |
 | `.claude/statusline.sh` | Claude Code status line in the same pill style |
-| `.config/mako/`, `.config/wofi/`, `.config/wlogout/` | Notifications, launcher, power menu (the `flat` variants are generated from the templates) |
+| `.config/mako/`, `.config/wofi/`, `.config/wlogout/` | Notifications, launcher, power menu (the `flat` variants are generated from the templates; `wlogout/layout-flat` is hand-written, Wayfire only) |
 | `.config/nvim/` | Neovim (native `vim.pack`, no plugin manager) |
 | `.config/yazi/`, `.config/btop/`, `.config/cava/`, `.config/zathura/`, `.config/fastfetch/` | File manager, system monitor, audio visualizer, PDF viewer, fetch |
-| `.config/starship.toml` | Shell prompt |
-| `.config/systemd/user/` | User units: hypridle kept out of Wayfire (it runs its own), restic backup failure alerts |
+| `.config/starship*.toml` | Shell prompt: `starship-flat.toml` (default; generated from `wayfire/profiles/templates/`, follows the accent), classic powerline `starship.toml`/`-compact` (`STARSHIP_STYLE=classic`), `-tty` for the console |
+| `.config/systemd/user/` | User units: hypridle kept out of Wayfire (it runs its own), restic backup failure alerts (backups currently disabled) |
 | `.config/CLAUDE.md` | Notes on how the whole setup fits together, for Claude Code |
 | `.zshrc`, `.bashrc`, `.zprofile`, `.bash_profile`, `.vimrc`, `.gitconfig` | Shell/tooling config |
 
@@ -61,8 +71,12 @@ in `~/.local/lib/wayfire/`).
   the current workspace, and back up when you leave it or open the sidebar.
 - **`layer-slide` plugin**: slide/fade animations for the sidebar, notifications
   and launcher, plus a genie minimize effect aimed at the taskbar icon.
-- **Cube workspaces**: `SUPER + 1-6` rotates the cube the short way round.
-- **Suspend-then-hibernate** on `SUPER + SHIFT + S`, idle and lid close.
+- **3×3 workspace grid** per monitor: `SUPER + 1-9` jumps straight to one,
+  `SUPER + Tab` steps through them, `SUPER + J/K` moves between rows, and
+  `SUPER + H/L` switches monitors. In expo (`SUPER + Space`), `1-9` picks a
+  workspace. The cube is still there behind `CTRL + SUPER + drag`.
+- **Lock-then-suspend** on `SUPER + SHIFT + S` and idle: the lock screen is
+  fully drawn before the machine sleeps, so the desktop never flashes on wake.
 
 ## Keybinds (Wayfire)
 
@@ -74,13 +88,16 @@ in `~/.local/lib/wayfire/`).
 | `SUPER + E` | Files (yazi) |
 | `SUPER + SHIFT + V` | Clipboard history (clipse) |
 | `SUPER + Space` / `SUPER + W` | Expo / scale overview |
-| `SUPER + 1-6` | Workspace (cube) |
-| `SUPER + H/J/K/L` | Focus left/down/up/right |
+| `SUPER + 1-9` / `SUPER + SHIFT + 1-9` | Go to workspace / take the focused window there |
+| `SUPER + Tab` / `SUPER + SHIFT + Tab` | Next / previous workspace |
+| `SUPER + J/K` | Workspace row down / up |
+| `SUPER + H/L` | Monitor left / right (`SUPER + O` or `.` / `,` next / previous; add `SHIFT` to take the window) |
+| `ALT + Tab` / `ALT + Esc` | Window switcher / instant window cycle |
 | `SUPER + SHIFT + F` | Fullscreen |
 | `SUPER + Esc` | Power menu |
-| `SUPER + SHIFT + S` | Suspend (then hibernate) |
+| `SUPER + SHIFT + S` | Lock and suspend |
 | `SUPER + SHIFT + R` | Restart Quickshell |
-| `SUPER + F7` | Toggle the laptop panel |
+| `SUPER + SHIFT + G` | Grab windows left on an unplugged monitor onto this one |
 | `Print` / `SHIFT + Print` / `SUPER + Print` | Screenshot area / full to clipboard, area to `~/Pictures/screenshots` |
 
 tmux uses the default `C-b` prefix, with windows numbered from 1:
@@ -109,8 +126,8 @@ patches its `src/view.rs` to draw a dimmed backdrop (see the comment in
 
 Packages these configs use (all installed on the source machine):
 
-- **Desktop**: `wayfire`, `wayfire-plugins-extra`, `wcm`, `quickshell`,
-  `swaybg`, `mako`, `wofi`, `wlogout`, `hyprlock`, `hypridle`, `wlopm`
+- **Desktop**: `wayfire`, `wayfire-plugins-extra`, `quickshell`,
+  `mako`, `wofi`, `wlogout`, `hyprlock`, `hypridle`, `wlopm`
 - **Hyprland fallback**: `hyprland`, `hyprpaper`
 - **Login**: `greetd`, `greetd-tuigreet`, `uwsm`
 - **Apps/CLI**: `kitty`, `tmux`, `neovim`, `yazi`, `zathura`, `btop`, `cava`,

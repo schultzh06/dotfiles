@@ -1,0 +1,202 @@
+--- a/plugins/single_plugins/expo.cpp
++++ b/plugins/single_plugins/expo.cpp
+@@ -20,9 +20,16 @@
+ #include <wayfire/plugins/common/shared-core-data.hpp>
+ #include <wayfire/plugins/common/key-repeat.hpp>
+ 
++#include "expo-gradient.hpp"
++
+ /* TODO: this file should be included in some header maybe(plugin.hpp) */
+ #include <linux/input-event-codes.h>
+ 
++// Anonymous namespace: plugins are dlopen()ed RTLD_GLOBAL, so this build,
++// hot-loaded next to an older expo copy, would otherwise bind to that copy's
++// identically named (inline) methods and keep running the old code.
++namespace
++{
+ class wayfire_expo : public wf::per_output_plugin_instance_t, public wf::keyboard_interaction_t,
+     public wf::pointer_interaction_t, public wf::touch_interaction_t
+ {
+@@ -128,6 +135,7 @@
+ 
+         setup_workspace_bindings_from_config();
+         wall = std::make_unique<wf::workspace_wall_t>(this->output);
++        wall->connect(&on_wall_frame);
+ 
+         drag_helper->connect(&on_drag_output_focus);
+         drag_helper->connect(&on_drag_snap_off);
+@@ -689,8 +697,32 @@
+         return false;
+     }
+ 
++    expo_gradient_t gradient;
++
++    // Paint the animated gradient over the wall's flat background colour:
++    // everything in the output except the workspace previews.
++    wf::signal::connection_t<wf::wall_frame_event_t> on_wall_frame = [=] (wf::wall_frame_event_t *ev)
++    {
++        auto bbox = output->get_layout_geometry();
++        auto viewport = wall->get_viewport();
++        wf::regionf_t area{ev->target.geometry};
++        auto size = output->wset()->get_workspace_grid_size();
++        for (int x = 0; x < size.width; x++)
++        {
++            for (int y = 0; y < size.height; y++)
++            {
++                area ^= wf::scale_box(viewport, bbox, wall->get_workspace_rectangle({x, y}));
++            }
++        }
++
++        gradient.render(ev->target, area, background_color);
++    };
++
+     wf::effect_hook_t pre_frame = [=] ()
+     {
++        // The gradient moves, so keep repainting while expo is open.
++        output->render->damage_whole();
++        output->render->schedule_redraw();
+         if (zoom_animation.running())
+         {
+             wall->set_viewport(zoom_animation);
+@@ -775,6 +807,8 @@
+         {
+             finalize_and_exit();
+         }
++
++        gradient.free();
+     }
+ };
+ 
+@@ -801,4 +835,6 @@
+     };
+ };
+ 
++}
++
+ DECLARE_WAYFIRE_PLUGIN(wayfire_expo_global);
+--- /dev/null
++++ b/plugins/single_plugins/expo-gradient.hpp
+@@ -0,0 +1,123 @@
++#pragma once
++
++// Animated background for expo: slow-drifting soft blobs of Catppuccin Mocha
++// colours (rosewater, pink, lavender, mauve) over expo/background, drawn after the workspace wall into the
++// area outside the workspace previews (the gaps, and the margins while
++// zooming). The wall itself is untouched: plugins/common is compiled into
++// every plugin that uses it and plugins are dlopen()ed RTLD_GLOBAL, so
++// vswipe/vswitch may be running expo's copy of workspace_wall_t, and a
++// running copy's wall code may be what this build binds to. Anonymous
++// namespace for the same reason.
++
++#include <wayfire/opengl.hpp>
++#include <wayfire/region.hpp>
++#include <wayfire/util.hpp>
++#include <wayfire/config/types.hpp>
++
++namespace
++{
++const char *expo_gradient_vert = R"(
++#version 100
++attribute highp vec2 position;
++attribute highp vec2 uv_in;
++uniform mat4 matrix;
++varying highp vec2 uv;
++void main() {
++    uv = uv_in;
++    gl_Position = matrix * vec4(position, 0.0, 1.0);
++}
++)";
++
++const char *expo_gradient_frag = R"(
++#version 100
++precision highp float;
++varying highp vec2 uv;
++uniform float time;
++uniform float aspect;
++uniform vec3 base;
++
++vec3 blob(vec2 p, vec2 c, float r, vec3 col) {
++    vec2 d = (p - c) * vec2(aspect, 1.0);
++    return col * exp(-dot(d, d) / (r * r));
++}
++
++void main() {
++    float t = time;
++    vec3 col = base;
++    col += 0.30 * blob(uv, vec2(0.50 + 0.38 * sin(t * 0.13), 0.45 + 0.30 * cos(t * 0.17)), 0.55, vec3(0.961, 0.761, 0.906)); // pink
++    col += 0.30 * blob(uv, vec2(0.30 + 0.30 * cos(t * 0.11 + 1.7), 0.60 + 0.35 * sin(t * 0.09 + 0.4)), 0.60, vec3(0.796, 0.651, 0.969)); // mauve
++    col += 0.26 * blob(uv, vec2(0.75 + 0.25 * sin(t * 0.07 + 2.9), 0.35 + 0.30 * cos(t * 0.12 + 2.1)), 0.50, vec3(0.706, 0.745, 0.996)); // lavender
++    col += 0.20 * blob(uv, vec2(0.55 + 0.40 * cos(t * 0.05 + 4.2), 0.80 + 0.20 * sin(t * 0.15 + 3.3)), 0.45, vec3(0.961, 0.878, 0.863)); // rosewater
++    // Darken towards the edges, then dither so the dark gradient doesn't band.
++    // Interleaved gradient noise rather than the usual fract(sin(dot(...)))
++    // hash: sin() of the large arguments that gives at 2560px-wide
++    // framebuffers loses precision on the GPU and came out black.
++    vec2 v = uv - 0.5;
++    col *= 1.0 - 0.45 * dot(v, v);
++    col += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
++    gl_FragColor = vec4(col, 1.0);
++}
++)";
++
++class expo_gradient_t
++{
++    OpenGL::program_t program;
++    bool compiled = false;
++    uint32_t start = wf::get_current_time();
++
++  public:
++    // `area` is the region to paint, in the target's logical coordinates.
++    void render(const wf::render_target_t& target, const wf::regionf_t& area, const wf::color_t& base)
++    {
++        if (area.empty())
++        {
++            return;
++        }
++
++        wf::gles::run_in_context_if_gles([&]
++        {
++            if (!compiled)
++            {
++                program.compile(expo_gradient_vert, expo_gradient_frag);
++                compiled = true;
++            }
++
++            const auto& g = target.geometry;
++            const float pos[] = {
++                (float)g.x, (float)(g.y + g.height),
++                (float)(g.x + g.width), (float)(g.y + g.height),
++                (float)(g.x + g.width), (float)g.y,
++                (float)g.x, (float)g.y,
++            };
++            const float uvs[] = {0, 1, 1, 1, 1, 0, 0, 0};
++
++            wf::gles::bind_render_buffer(target);
++            // Client-side vertex arrays: make sure the renderer's VBO isn't
++            // still bound, or the pointers below are read as offsets into it.
++            GL_CALL(glBindBuffer(GL_ARRAY_BUFFER, 0));
++            program.use(wf::TEXTURE_TYPE_RGBA);
++            program.uniformMatrix4f("matrix", wf::gles::render_target_orthographic_projection(target));
++            program.attrib_pointer("position", 2, 0, pos);
++            program.attrib_pointer("uv_in", 2, 0, uvs);
++            program.uniform1f("time", (wf::get_current_time() - start) / 1000.0f);
++            program.uniform1f("aspect", g.height > 0 ? (float)(g.width / g.height) : 1.0f);
++            program.uniform3f("base", base.r, base.g, base.b);
++            wf::gles::for_each_scissor_rect(target, area, [&]
++            {
++                GL_CALL(glDrawArrays(GL_TRIANGLE_FAN, 0, 4));
++            });
++            program.deactivate();
++            GL_CALL(glDisable(GL_SCISSOR_TEST));
++        });
++    }
++
++    void free()
++    {
++        if (compiled)
++        {
++            wf::gles::run_in_context_if_gles([&] { program.free_resources(); });
++            compiled = false;
++        }
++    }
++};
++}

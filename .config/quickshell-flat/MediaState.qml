@@ -24,6 +24,15 @@ QtObject {
     readonly property bool hasMedia: activePlayer !== null
     readonly property bool isPlaying: activePlayer !== null && activePlayer.isPlaying
     readonly property string trackTitle: activePlayer ? activePlayer.trackTitle : ""
+    // Never blank: players without metadata (or lingering while closing)
+    // fall back to the player's name, then a generic label.
+    readonly property string displayTitle: {
+        if (!activePlayer) return "";
+        var t = (activePlayer.trackTitle || "").trim();
+        if (t) return t;
+        var id = (activePlayer.identity || "").trim();
+        return id || "Unknown title";
+    }
     readonly property string trackArtist: activePlayer ? activePlayer.trackArtist : ""
     readonly property string trackArtUrl: activePlayer ? activePlayer.trackArtUrl : ""
     readonly property string trackAlbum: activePlayer ? activePlayer.trackAlbum : ""

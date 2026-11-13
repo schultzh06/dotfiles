@@ -2,21 +2,22 @@ import QtQuick
 import Quickshell
 import "../"
 
-// Accent power tile at the panel's right end: opens wlogout with the flat
-// style (same toggle as Super+Escape, command_power_menu in profiles/flat.ini).
+// Power button at the panel's right end: opens wlogout with the flat
+// style via ~/.config/wayfire/power-menu (same toggle as Super+Escape).
 Pill {
     id: root
     underline: false
     horizontalPadding: 9
-    idleColor: Theme.accent
-    hoverColor: Theme.mix(Theme.accent, Theme.text, 0.35)
+    // Styled like a taskbar button: no background until hovered.
+    idleColor: "transparent"
+    hoverColor: Theme.surface0
     tooltipText: "Power"
-    onClicked: Quickshell.execDetached(["sh", "-c", "pkill wlogout || wlogout -C ~/.config/wlogout/flat.css"])
+    onClicked: Quickshell.execDetached([Quickshell.env("HOME") + "/.config/wayfire/power-menu"])
 
     Text {
         font.family: Theme.iconFontFamily
         font.pixelSize: 13
-        color: Theme.crust
+        color: Theme.accent
         text: ""
     }
 }

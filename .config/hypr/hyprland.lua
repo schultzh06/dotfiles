@@ -11,8 +11,12 @@ hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd([[grim - | wl-copy]]))
 
 -- See https://wiki.hypr.land/Configuring/Basics/Monitors/
 
-hl.monitor({ output = "DP-2", mode = "1920x1080@120", position = "0x0", scale = 1 })
-hl.monitor({ output = "eDP-1", mode = "2560x1600@90", position = "1920x0", scale = 1.60 })
+hl.monitor({ output = "HDMI-A-1", mode = "1920x1080@239.76", position = "0x0", scale = 1 })
+
+-- Desktop layout, mirrors wayfire.ini [output:DP-*]: DP-2 portrait (transform 1 = 90°)
+-- to the right of DP-1, DP-1 offset down 185px so the two are vertically centered.
+hl.monitor({ output = "DP-1", mode = "1920x1080@239.76", position = "0x185", scale = 1, vrr = 1 })
+hl.monitor({ output = "DP-2", mode = "1920x1080@144", position = "1920x0", scale = 1, transform = 1, vrr = 1 })
 
 ---------------------
 ---- MY PROGRAMS ----
@@ -68,7 +72,23 @@ local function lighten_hex(hex, amount)
     return string.format("%02x%02x%02x", r, g, b)
 end
 
-local accentHex = "b4befe"
+-- Accent follows the shared Mocha-name file (also read live by both
+-- Quickshell configs and tmux). Hyprland only re-reads it on reload, so after
+-- `wf-profile accent X` run `hyprctl reload` to recolor the borders.
+local mocha = {
+    rosewater = "f5e0dc", flamingo = "f2cdcd", pink = "f5c2e7", mauve = "cba6f7",
+    red = "f38ba8", maroon = "eba0ac", peach = "fab387", yellow = "f9e2af",
+    green = "a6e3a1", teal = "94e2d5", sky = "89dceb", sapphire = "74c7ec",
+    blue = "89b4fa", lavender = "b4befe",
+}
+local function read_accent()
+    local f = io.open(os.getenv("HOME") .. "/.config/wayfire/profiles/accent", "r")
+    if not f then return mocha.pink end
+    local name = (f:read("*l") or ""):gsub("%s", "")
+    f:close()
+    return mocha[name] or mocha.pink
+end
+local accentHex = read_accent()
 local borderHex = lighten_hex(accentHex, 0.4)
 
 -- Refer to https://wiki.hypr.land/Configuring/Basics/Variables/

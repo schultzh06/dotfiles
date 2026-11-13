@@ -8,6 +8,9 @@ import QtQuick
 import "./modules" as Modules
 
 ShellRoot {
+    // Session lock (LockScreen.qml); `ipc call lock lock` from scripts/lock.sh.
+    LockScreen {}
+
     // `qs -p ~/.config/quickshell-flat ipc call sidebar toggle` -- opens it on
     // the screen with the focused window (Super+A in wayfire.ini).
     IpcHandler {
@@ -17,6 +20,38 @@ ShellRoot {
             var name = focused ? focused.output : (Quickshell.screens.length ? Quickshell.screens[0].name : "");
             SidebarState.toggle(name);
             return SidebarState.openOn || "closed";
+        }
+    }
+
+    // Animated shader wallpaper (desktop only, Theme.shaderWallpaper; the
+    // laptop has no live wallpaper). Background
+    // layer, click-through, frozen while a fullscreen window covers it.
+    Variants {
+        model: Theme.shaderWallpaper ? Quickshell.screens : []
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            anchors { top: true; bottom: true; left: true; right: true }
+            exclusionMode: ExclusionMode.Ignore
+            color: Theme.crust
+            mask: Region {}
+            WlrLayershell.namespace: "quickshell-wallpaper"
+            WlrLayershell.layer: WlrLayer.Background
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+            Modules.Wallpaper {
+                anchors.fill: parent
+                syncKey: modelData.name
+                // Also paused while the lock fully covers it (the lock surfaces
+                // run their own; both keep going during the fades) or when
+                // switched off from the sidebar (WallpaperState).
+                running: {
+                    if (LockState.covering) return false;
+                    if (!WallpaperState.animate) return false;
+                    var v = Wayfire.focusedOn(modelData.name);
+                    return !(v !== null && v.fullscreen);
+                }
+            }
         }
     }
 
@@ -31,19 +66,28 @@ ShellRoot {
             exclusiveZone: Theme.panelHeight
             color: "transparent"
             mask: Region { item: panel }
+            // Wayfire 0.11's blur breaks blurred surfaces on rotated outputs
+            // (nothing drawn, or cropped/offset), and its rules can't match
+            // by output: portrait screens get a namespace that isn't in
+            // [blur] blur_by_default.
+            WlrLayershell.namespace: Theme.isPortrait(modelData) ? "quickshell-portrait" : "quickshell"
             // Overlay, not Top: Wayfire hides the whole Top layer the instant
             // a fullscreen window is on top, which would cut the panel off
             // before it could slide away. Fullscreen windows ignore the
             // exclusive zone anyway, so it stays put while hidden.
             WlrLayershell.layer: WlrLayer.Overlay
 
-            // A fullscreen window showing on this output's current workspace:
-            // slide the panel off the bottom edge (its mask region goes with
-            // it, so nothing is clickable there), and back when that window
-            // leaves fullscreen, minimizes, or the workspace changes -- or
-            // while the sidebar (or a menu) is open over it on this screen.
-            readonly property bool fullscreenShown: Wayfire.viewsOnActiveWorkspace(modelData.name)
-                .some(v => v.fullscreen && !v.minimized)
+            // This output's focused window (see Wayfire.focusedOn) is
+            // fullscreen: slide the panel off the bottom edge (its mask
+            // region goes with it, so nothing is clickable there), and back
+            // when that window leaves fullscreen, minimizes, loses focus to
+            // another window here (alt-tab to a window over it), or the
+            // workspace changes -- or while the sidebar (or a menu) is open
+            // over it on this screen.
+            readonly property bool fullscreenShown: {
+                var v = Wayfire.focusedOn(modelData.name);
+                return v !== null && v.fullscreen;
+            }
             readonly property bool panelHidden: fullscreenShown
                 && SidebarState.openOn !== modelData.name && MenuState.screenName !== modelData.name
             onFullscreenShownChanged: {
@@ -65,14 +109,15 @@ ShellRoot {
             }
 
             // Stands in for the outside-click catcher over the panel, which
-            // now sits above it: while a menu or the sidebar is open here, a
-            // click on the panel only closes it, as before.
+            // now sits above it: while a menu is open here, a click on the
+            // panel only closes it. The sidebar deliberately stays open, so
+            // its pills (taskbar etc.) stay usable while it's up -- also over
+            // a fullscreen game, where the panel only shows with the sidebar.
             MouseArea {
                 anchors.fill: panel
-                visible: SidebarState.openOn === panelWindow.modelData.name
-                    || MenuState.screenName === panelWindow.modelData.name
+                visible: MenuState.screenName === panelWindow.modelData.name
                 acceptedButtons: Qt.AllButtons
-                onClicked: { SidebarState.close(); MenuState.close(); }
+                onClicked: MenuState.close()
             }
         }
     }
@@ -167,9 +212,57 @@ ShellRoot {
 
     Variants {
         model: Quickshell.screens
+        Scope {
+        id: sidebarScope
+        required property var modelData
+
+        // Pointer release over fullscreen windows: a game that locked or
+        // confined the pointer (pointer-constraints) keeps it as long as its
+        // surface has pointer focus, and the Top-layer catcher is hidden
+        // under fullscreen. This transparent full-screen Overlay surface maps
+        // under the cursor while the sidebar is open over a fullscreen window
+        // here, so Wayfire moves pointer focus to it, which deactivates the
+        // game's constraint and the cursor moves freely (it re-locks when
+        // the catcher unmaps and the game gets the pointer back). Being
+        // mapped after the panel it stacks above it, so its input region
+        // cuts out the panel strip and the sidebar exactly -- any gap would
+        // expose the game and let it re-lock the cursor. A click on it closes
+        // the sidebar like the normal catcher.
+        PanelWindow {
+            readonly property var fsView: Wayfire.focusedOn(sidebarScope.modelData.name)
+            screen: sidebarScope.modelData
+            visible: SidebarState.openOn === sidebarScope.modelData.name && fsView !== null && fsView.fullscreen
+            anchors { top: true; bottom: true; left: true; right: true }
+            exclusionMode: ExclusionMode.Ignore
+            color: "transparent"
+            WlrLayershell.namespace: "quickshell-catcher"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            mask: Region {
+                x: 0; y: 0; width: releaseArea.width; height: releaseArea.height
+                Region {
+                    intersection: Intersection.Subtract
+                    x: 0; y: releaseArea.height - Theme.panelHeight
+                    width: releaseArea.width; height: Theme.panelHeight
+                }
+                Region {
+                    intersection: Intersection.Subtract
+                    x: sidebarWindow.margins.left
+                    y: releaseArea.height - Theme.panelHeight - sidebarWindow.margins.bottom - sidebarWindow.implicitHeight
+                    width: sidebarWindow.implicitWidth; height: sidebarWindow.implicitHeight
+                }
+            }
+            MouseArea {
+                id: releaseArea
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+                onClicked: { SidebarState.close(); MenuState.close(); }
+            }
+        }
+
         PanelWindow {
             id: sidebarWindow
-            required property var modelData
+            readonly property var modelData: sidebarScope.modelData
             screen: modelData
             visible: SidebarState.openOn === modelData.name
             anchors { left: true; bottom: true }
@@ -178,7 +271,9 @@ ShellRoot {
             implicitWidth: sidebar.implicitWidth
             implicitHeight: Math.min(sidebar.implicitHeight, (modelData ? modelData.height : 800) - Theme.panelHeight - 16)
             color: "transparent"
-            WlrLayershell.namespace: "quickshell-sidebar"
+            // Unblurred on portrait screens, like the panel (both namespaces
+            // are in layer-slide's from_left).
+            WlrLayershell.namespace: Theme.isPortrait(modelData) ? "quickshell-sidebar-portrait" : "quickshell-sidebar"
             WlrLayershell.layer: WlrLayer.Overlay
             // OnDemand (not Exclusive): only so Escape can close it.
             WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -190,6 +285,34 @@ ShellRoot {
                 focus: true
                 Keys.onEscapePressed: SidebarState.close()
                 onCloseRequested: SidebarState.close()
+            }
+        }
+        }
+    }
+
+    // Volume OSD: bottom-centre above the panel, on the Overlay layer so it
+    // shows over fullscreen windows too. Click-through (empty mask). The
+    // slide/fade is layer-slide's `quickshell-osd` rule in wayfire.ini.
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            visible: OsdState.screenName === modelData.name
+            anchors { bottom: true }
+            margins { bottom: Theme.panelHeight + 36 }
+            exclusionMode: ExclusionMode.Ignore
+            implicitWidth: volumeOsd.implicitWidth
+            implicitHeight: volumeOsd.implicitHeight
+            color: "transparent"
+            mask: Region {}
+            WlrLayershell.namespace: "quickshell-osd"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+            Modules.VolumeOsd {
+                id: volumeOsd
+                anchors.fill: parent
             }
         }
     }

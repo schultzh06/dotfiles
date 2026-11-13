@@ -81,6 +81,17 @@ QtObject {
         );
     }
 
+    // Desktop-only eye candy (the laptop shares these dotfiles but stays
+    // minimal): true on the desktop, arch-matx.
+    property FileView hostnameFile: FileView { path: "/etc/hostname"; blockLoading: true }
+    readonly property bool isDesktop: hostnameFile.text().trim() === "arch-matx"
+
+    // Animated shader wallpaper (modules/Wallpaper.qml); desktop only.
+    readonly property bool shaderWallpaper: isDesktop
+    // Wallpaper redraw rate. The motion is slow, so 60 looks as smooth as
+    // the monitor's 240 at a quarter of the compositor repaints.
+    readonly property int wallpaperFps: 60
+
     readonly property string fontFamily: "Inter"
     readonly property string iconFontFamily: "Symbols Nerd Font"
 
@@ -89,9 +100,16 @@ QtObject {
     readonly property var launcherCommand: [Quickshell.env("HOME") + "/.config/wofi/flat.sh"]
 
 
-    // Bottom panel (Panel.qml): full-width, solid. Pills sit inside it with
+    // Bottom panel (Panel.qml): full-width, slightly translucent. Pills sit inside it with
     // a thin accent underline; tooltips and menus open upwards.
     readonly property int panelHeight: 44
+    // Panel and sidebar background opacity (mantle); the wallpaper shows through.
+    readonly property real panelOpacity: 0.65
+    // Portrait screens get no blur (see isPortrait), so less see-through.
+    readonly property real panelOpacityUnblurred: 0.9
+    function panelOpacityFor(screen) {
+        return isPortrait(screen) ? panelOpacityUnblurred : panelOpacity;
+    }
     readonly property int pillHeight: 30
     readonly property int pillRadius: 4
     readonly property int underlineHeight: 2
@@ -103,6 +121,12 @@ QtObject {
     readonly property bool taskPreviewsEnabled: false
 
     readonly property int sidebarWidth: 400
+
+    // Portrait (rotated) screen: Panel.qml switches to its compact layout,
+    // and shell.qml keeps the panel/sidebar out of Wayfire's blur.
+    function isPortrait(screen) {
+        return screen !== null && screen !== undefined && screen.height > screen.width;
+    }
 
     // Must match `bars` in cava/cava.conf.
     readonly property int visualizerBarCount: 12

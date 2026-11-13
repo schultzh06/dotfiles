@@ -1,0 +1,3 @@
+#!/bin/bash
+# vm-vpn <vm>.conf [quickemu args]: launch a quickemu VM through the VPN namespace.
+exec sudo /usr/local/bin/vm-vpn-exec --vm "$@"

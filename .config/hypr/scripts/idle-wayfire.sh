@@ -16,8 +16,9 @@
 #
 # Also honors the quickshell bar's "No suspend" idle mode, which is just
 # the flag file $XDG_RUNTIME_DIR/hypr-idle/nosuspend (see IdleState.qml).
-# The bar's "Keep awake" mode doesn't touch this script at all -- it holds
-# a Wayland idle inhibitor, so hypridle never fires any listener.
+# The bar's "Keep awake" mode mostly works through a Wayland idle
+# inhibitor, but its flag file $XDG_RUNTIME_DIR/hypr-idle/awake makes every
+# step here a no-op too (see keep_awake below).
 set -u
 
 state="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hypr-idle"
@@ -28,6 +29,8 @@ dim_percent=10
 
 on_ac() {
     local f
+    # No battery at all (desktop) counts as AC.
+    compgen -G '/sys/class/power_supply/BAT*' >/dev/null || return 0
     for f in /sys/class/power_supply/AC*/online; do
         [ -r "$f" ] && [ "$(cat "$f")" = 1 ] && return 0
     done
@@ -42,18 +45,31 @@ wanted() {
     esac
 }
 
+# "Keep awake": the bar's idle inhibitor stops hypridle normally, but it
+# only counts while the panel is visible (not under the lock screen, not
+# while outputs are torn down around suspend), so the flag file is checked
+# here as well. It holds the expiry in epoch seconds, 0 = indefinitely.
+keep_awake() {
+    local until
+    [ -e "$state/awake" ] || return 1
+    until=$(cat "$state/awake" 2>/dev/null)
+    [ "${until:-0}" -eq 0 ] 2>/dev/null && return 0
+    [ "$until" -gt "$(date +%s)" ] 2>/dev/null
+}
+
 step="${1:-}"
 if [ "$step" != resume ]; then
     wanted "${2:-any}" || exit 0
+    keep_awake && exit 0
 fi
 
 case "$step" in
     dim)
         [ -e "$state/dimmed" ] && exit 0
         # Don't *raise* the backlight if it's already below the dim level.
-        cur=$(brightnessctl -m | cut -d, -f4 | tr -d %)
+        cur=$(brightnessctl -c backlight -m 2>/dev/null | cut -d, -f4 | tr -d %)
         if [ "${cur:-0}" -gt "$dim_percent" ]; then
-            brightnessctl -q -s set "${dim_percent}%"
+            brightnessctl -q -c backlight -s set "${dim_percent}%"
             touch "$state/dimmed"
         fi
         if brightnessctl -q -d "$kbd" info >/dev/null 2>&1; then
@@ -64,6 +80,7 @@ case "$step" in
     warn)
         # Already locked (e.g. manual lock) -- nothing to warn about.
         pidof -q hyprlock && exit 0
+        [ "$(qs -p "$HOME/.config/quickshell-flat" ipc call lock isLocked 2>/dev/null)" = true ] && exit 0
         echo "$id" >"$state/warn-id"
         ;;
     lock)
@@ -75,7 +92,7 @@ case "$step" in
         ;;
     suspend)
         [ -e "$state/nosuspend" ] && exit 0
-        systemctl suspend-then-hibernate
+        "$HOME/.config/quickshell-flat/scripts/suspend.sh"
         ;;
     resume)
         if [ -e "$state/screen-off" ]; then
@@ -83,7 +100,7 @@ case "$step" in
             rm -f "$state/screen-off"
         fi
         if [ -e "$state/dimmed" ]; then
-            brightnessctl -q -r
+            brightnessctl -q -c backlight -r
             rm -f "$state/dimmed"
         fi
         if [ -e "$state/kbd-off" ]; then

@@ -22,7 +22,7 @@ RowLayout {
     Repeater {
         model: [
             { key: "lock", glyph: "", label: "Lock", cmd: ["loginctl", "lock-session"], confirm: false },
-            { key: "suspend", glyph: "", label: "Sleep", cmd: ["systemctl", "suspend"], confirm: false },
+            { key: "suspend", glyph: "", label: "Sleep", cmd: [Quickshell.env("HOME") + "/.config/quickshell-flat/scripts/suspend.sh"], confirm: false },
             { key: "logout", glyph: "", label: "Log out", cmd: ["pkill", "-x", "wayfire"], confirm: true },
             { key: "reboot", glyph: "", label: "Reboot", cmd: ["systemctl", "reboot"], confirm: true },
             { key: "poweroff", glyph: "", label: "Power off", cmd: ["systemctl", "poweroff"], confirm: true },

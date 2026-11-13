@@ -7,6 +7,8 @@ Pill {
     id: root
     interactive: false
     horizontalPadding: 10
+    // Portrait panel: time only (the date is in the tooltip).
+    property bool compact: false
 
     SystemClock {
         id: clock
@@ -27,6 +29,6 @@ Pill {
         font.weight: Font.DemiBold
         font.features: ({ "tnum": 1 })
         color: Theme.text
-        text: Qt.formatDateTime(clock.date, "ddd d  hh:mm")
+        text: Qt.formatDateTime(clock.date, root.compact ? "hh:mm" : "ddd d  hh:mm")
     }
 }

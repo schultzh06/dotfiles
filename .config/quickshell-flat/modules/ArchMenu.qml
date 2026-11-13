@@ -7,12 +7,12 @@ import "../"
 Pill {
     id: root
     readonly property string screenName: root.QsWindow.window ? root.QsWindow.window.screen.name : ""
-    // Filled with the accent while this screen's sidebar is open.
+    // Regular pill with the accent underline; solid surface0 while this
+    // screen's sidebar is open.
     readonly property bool selected: screenName !== "" && SidebarState.openOn === screenName
     horizontalPadding: 9
-    underline: false
-    idleColor: selected ? Theme.accent : Theme.alpha(Theme.accent, 0.18)
-    hoverColor: selected ? Theme.mix(Theme.accent, Theme.text, 0.25) : Theme.alpha(Theme.accent, 0.32)
+    idleColor: selected ? Theme.surface0 : Theme.alpha(Theme.surface0, 0.55)
+    hoverColor: Theme.surface0
     tooltipText: "Menu"
     tooltipAlignLeft: true
     onClicked: SidebarState.toggle(root.screenName)
@@ -21,7 +21,6 @@ Pill {
         text: "" // nf-linux-archlinux
         font.family: Theme.iconFontFamily
         font.pixelSize: 15
-        color: root.selected ? Theme.crust : Theme.accent
-        Behavior on color { ColorAnimation { duration: Theme.animFast } }
+        color: Theme.accent
     }
 }

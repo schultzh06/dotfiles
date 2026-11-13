@@ -1,0 +1,35 @@
+--- a/plugins/common/move-drag-interface.cpp
++++ b/plugins/common/move-drag-interface.cpp
+@@ -226,9 +226,31 @@
+             };
+ 
+             this->shown_on = shown_on;
++
++            // The drag node sits at the scene root, so it gets a render
++            // instance for *every* output, and each surface render instance
++            // sends wl_surface.enter for the output it is created for. That
++            // made a dragged window enter all outputs and be told to use the
++            // highest output scale for the whole drag (kitty visibly
++            // re-rendered its text on grab and again on release). Still
++            // render everywhere, but only mark the views as visible on the
++            // outputs they actually overlap when the drag starts.
++            wf::output_t *visible_on = shown_on;
++            if (shown_on)
++            {
++                auto bbox = self->get_bounding_box();
++                auto og   = shown_on->get_layout_geometry();
++                bool overlaps = (bbox.x < og.x + og.width) && (bbox.x + bbox.width > og.x) &&
++                    (bbox.y < og.y + og.height) && (bbox.y + bbox.height > og.y);
++                if (!overlaps)
++                {
++                    visible_on = nullptr;
++                }
++            }
++
+             this->children_manager = std::make_unique<wf::scene::render_instance_manager_t>(all_rendered,
+                 push_damage_child,
+-                shown_on);
++                visible_on);
+ 
+             const int BIG_NUMBER = 1e5;
+             wf::regionf_t big_region{wf::geometry_t{(double)-BIG_NUMBER, (double)-BIG_NUMBER,

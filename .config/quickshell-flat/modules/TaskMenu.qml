@@ -108,6 +108,8 @@ Rectangle {
                         text: winRow.modelData.title || "(untitled)"
                         elide: Text.ElideRight
                     }
+                    StateBadge { kind: "sticky"; active: winRow.modelData.sticky; visible: active }
+                    StateBadge { kind: "onTop"; active: winRow.modelData.onTop; visible: active }
                 }
                 MouseArea {
                     id: winMouse

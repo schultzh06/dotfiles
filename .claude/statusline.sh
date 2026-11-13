@@ -8,7 +8,10 @@ j() { jq -r "$1 // empty" <<<"$input"; }
 model=$(j '.model.display_name')
 dir=$(j '.workspace.current_dir')
 [[ -z $dir ]] && dir=$(j '.cwd')
-ctx=$(j '.context_window.used_percentage')
+# 5-hour plan usage; falls back to context-window % when rate limits are
+# absent (API-key sessions, or before the first response).
+ctx=$(j '.rate_limits.five_hour.used_percentage')
+[[ -z $ctx ]] && ctx=$(j '.context_window.used_percentage')
 
 branch=""
 if [[ -n $dir ]] && git -C "$dir" rev-parse --is-inside-work-tree &>/dev/null; then

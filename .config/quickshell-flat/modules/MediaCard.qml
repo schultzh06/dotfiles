@@ -78,7 +78,7 @@ ColumnLayout {
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
                 color: Theme.text
-                text: MediaState.trackTitle || "Unknown title"
+                text: MediaState.displayTitle
                 elide: Text.ElideRight
             }
             Text {

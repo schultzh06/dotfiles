@@ -13,7 +13,9 @@ import Quickshell.Io
 // outputs: [{ id, name, x, y, width, height, wsX, wsY, gridWidth, gridHeight }]
 //          (layout-space, logical px; wsX/wsY = current workspace)
 // views:   [{ id, appId, title, output, outputId, x, y, width, height,
-//             wsX, wsY, activated, minimized, fullscreen, focusTs }]
+//             wsX, wsY, activated, minimized, fullscreen, sticky, onTop,
+//             focusTs }]
+//          (sticky = on every workspace, onTop = always on top; wm-actions)
 //          (x/y relative to the output's *current* workspace, so a view on
 //           another workspace sits off-screen by whole output sizes)
 Singleton {

@@ -6,6 +6,8 @@ import "../"
 Pill {
     id: root
     horizontalPadding: 8
+    // Portrait panel: glyph only, the label moves into the tooltip.
+    property bool compact: false
 
     readonly property string kind: SysStats.netKind
     readonly property string label: kind === "ethernet"
@@ -20,7 +22,7 @@ Pill {
 
     tooltipText: kind === "offline"
         ? "Not connected"
-        : SysStats.netIface + (SysStats.netAddr ? " — " + SysStats.netAddr : "")
+        : (compact ? label + " · " : "") + SysStats.netIface + (SysStats.netAddr ? " — " + SysStats.netAddr : "")
 
     Text {
         font.family: Theme.iconFontFamily
@@ -31,6 +33,7 @@ Pill {
     }
 
     Text {
+        visible: !root.compact
         font.family: Theme.fontFamily
         font.pixelSize: 11
         color: Theme.subtext1

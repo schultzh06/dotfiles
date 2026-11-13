@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../"
 
-// "▶ Title · Artist" plus a small cava spectrum for the active MPRIS player,
+// Album art (or a gray note) + "Title · Artist" plus a small cava spectrum for the active MPRIS player,
 // next to the Arch button (title first, so truncation eats the artist rather
 // than the song; the album is only in the tooltip). Click toggles
 // play/pause, scroll skips tracks. Shows a dim "No media" with no player;
@@ -11,8 +11,10 @@ Pill {
     id: root
     horizontalPadding: 10
     tooltipAlignLeft: true
+    // Portrait panel: art + visualizer only (the track is in the tooltip).
+    property bool compact: false
     interactive: MediaState.hasMedia
-    tooltipText: !MediaState.hasMedia ? "" : [MediaState.trackArtist, MediaState.trackTitle, MediaState.trackAlbum].filter(t => t).join(" — ")
+    tooltipText: !MediaState.hasMedia ? "" : [MediaState.trackArtist, MediaState.displayTitle, MediaState.trackAlbum].filter(t => t).join(" — ")
 
     onClicked: if (MediaState.activePlayer) MediaState.activePlayer.togglePlaying()
     onWheelMoved: (delta) => {
@@ -22,22 +24,44 @@ Pill {
         else if (delta > 0 && p.canGoPrevious) p.previous();
     }
 
-    Text {
-        font.family: Theme.iconFontFamily
-        font.pixelSize: 11
-        color: MediaState.hasMedia ? Theme.accent : Theme.overlay0
-        text: !MediaState.hasMedia ? "\uf001" : (MediaState.isPlaying ? "\uf04b" : "\uf04c") // note / play / pause
+    // Album art thumbnail; a gray music note stands in when there's no
+    // player or the art is missing/failed to load.
+    Item {
+        Layout.preferredWidth: 20
+        Layout.preferredHeight: 20
+        Layout.alignment: Qt.AlignVCenter
+        Text {
+            anchors.centerIn: parent
+            visible: thumb.status !== Image.Ready
+            font.family: Theme.iconFontFamily
+            font.pixelSize: 13
+            color: Theme.overlay1
+            text: ""
+        }
+        Image {
+            id: thumb
+            anchors.fill: parent
+            source: MediaState.hasMedia ? MediaState.trackArtUrl : ""
+            sourceSize.width: 40
+            sourceSize.height: 40
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            smooth: true
+            mipmap: true
+            visible: status === Image.Ready
+        }
     }
     Text {
+        visible: !root.compact
         font.family: Theme.fontFamily
         font.pixelSize: 11
         color: MediaState.hasMedia ? Theme.subtext1 : Theme.overlay0
-        text: MediaState.hasMedia ? MediaState.trackTitle : "No media"
+        text: MediaState.hasMedia ? MediaState.displayTitle : "No media"
         elide: Text.ElideRight
         Layout.maximumWidth: 160
     }
     Text {
-        visible: MediaState.hasMedia && MediaState.trackArtist.length > 0
+        visible: !root.compact && MediaState.hasMedia && MediaState.trackArtist.trim().length > 0
         font.family: Theme.fontFamily
         font.pixelSize: 11
         color: Theme.overlay1

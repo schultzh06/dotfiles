@@ -12,8 +12,10 @@
 // - `fingers`, vertical: calls `up_method` / `down_method` over Wayfire's IPC
 //   method repository (expo/toggle, scale/toggle), once per swipe.
 // - `volume_fingers` (4), vertical: runs `volume_up` / `volume_down` once
-//   per `volume_step_distance` of travel. Horizontal swipes with that finger
-//   count are left alone for vswipe (whose enable_vertical should be off).
+//   per `volume_step_distance` of travel.
+// - `volume_fingers`, horizontal: runs `media_next` (right) / `media_prev`
+//   (left) once per swipe. vswipe must not use that finger count horizontally
+//   (vswipe/enable_horizontal = false).
 
 #include <wayfire/core.hpp>
 #include <wayfire/output.hpp>
@@ -64,8 +66,10 @@ class swipe_gestures : public wf::per_output_plugin_instance_t
     wf::option_wrapper_t<double> volume_step_distance{"swipe-gestures/volume_step_distance"};
     wf::option_wrapper_t<std::string> volume_up{"swipe-gestures/volume_up"};
     wf::option_wrapper_t<std::string> volume_down{"swipe-gestures/volume_down"};
+    wf::option_wrapper_t<std::string> media_next{"swipe-gestures/media_next"};
+    wf::option_wrapper_t<std::string> media_prev{"swipe-gestures/media_prev"};
 
-    enum class state_t { IDLE, DECIDING, ROTATING, SNAPPING, VERTICAL, VOLUME };
+    enum class state_t { IDLE, DECIDING, ROTATING, SNAPPING, VERTICAL, VOLUME, MEDIA };
     state_t state = state_t::IDLE;
     bool volume_swipe = false; // this swipe uses volume_fingers
 
@@ -75,7 +79,7 @@ class swipe_gestures : public wf::per_output_plugin_instance_t
     double angle = 0;
     wf::animation::simple_animation_t snap{duration};
 
-    bool method_called = false; // VERTICAL: up/down already fired
+    bool method_called = false; // VERTICAL/MEDIA: action already fired
     int volume_steps   = 0;     // VOLUME: net steps run so far (+ = up)
 
     wf::shared_data::ref_ptr_t<wf::ipc::method_repository_t> ipc;
@@ -215,7 +219,7 @@ class swipe_gestures : public wf::per_output_plugin_instance_t
                 state = volume_swipe ? state_t::VOLUME : state_t::VERTICAL;
             } else if (volume_swipe)
             {
-                state = state_t::IDLE; // vswipe's
+                state = state_t::MEDIA;
             } else
             {
                 start_rotating();
@@ -234,6 +238,19 @@ class swipe_gestures : public wf::per_output_plugin_instance_t
             {
                 method_called = true;
                 call_method(sum_dy < 0 ? up_method : down_method);
+            }
+
+            return;
+
+          case state_t::MEDIA:
+            if (!method_called && (std::abs(sum_dx) >= trigger_distance))
+            {
+                method_called = true;
+                std::string cmd = sum_dx > 0 ? media_next : media_prev;
+                if (!cmd.empty())
+                {
+                    wf::get_core().run(cmd);
+                }
             }
 
             return;

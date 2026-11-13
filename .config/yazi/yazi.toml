@@ -5,15 +5,29 @@ edit = [
 imv = [
     { run = 'imv %s', desc = "Open with imv", orphan = true },
 ]
+papers = [
+    { run = 'papers %s', desc = "Open with Papers", orphan = true },
+]
+zathura = [
+    { run = 'zathura %s', desc = "Open with zathura", orphan = true },
+]
+celluloid = [
+    { run = 'celluloid %s', desc = "Open with Celluloid", orphan = true },
+]
 mpv = [
     { run = 'mpv %s', desc = "Open with mpv", orphan = true },
+]
+mpv-audio = [
+    { run = 'mpv --force-window=immediate --geometry=600x200 %s', desc = "Play in mpv window", orphan = true },
+    { run = 'mpv --no-video %s', desc = "Play in terminal (q to quit)", block = true },
 ]
 
 [open]
 rules = [
+    { mime = "application/pdf", use = [ "papers", "zathura" ] },
     { mime = "image/*", use = "imv" },
-    { mime = "video/*", use = "mpv" },
-    { mime = "audio/*", use = "mpv" },
+    { mime = "video/*", use = [ "celluloid", "mpv" ] },
+    { mime = "audio/*", use = [ "celluloid", "mpv-audio" ] },
     { mime = "inode/x-empty", use = "edit" },
     { mime = "text/*", use = "edit" },
     { mime = "*", use = "edit" },

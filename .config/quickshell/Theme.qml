@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 // Catppuccin Mocha, plus the animation
 // constants shared across every bar module.
@@ -14,6 +15,8 @@ QtObject {
     readonly property color surface1: "#45475a"
     readonly property color surface2: "#585b70"
     readonly property color overlay0: "#6c7086"
+    readonly property color overlay1: "#7f849c"
+    readonly property color overlay2: "#9399b2"
     readonly property color subtext0: "#a6adc8"
     readonly property color subtext1: "#bac2de"
     readonly property color text: "#cdd6f4"
@@ -26,10 +29,47 @@ QtObject {
     readonly property color red: "#f38ba8"
     readonly property color mauve: "#cba6f7"
     readonly property color rosewater: "#f5e0dc"
+    readonly property color pink: "#f5c2e7"
+    readonly property color flamingo: "#f2cdcd"
+    readonly property color maroon: "#eba0ac"
+    readonly property color sky: "#89dceb"
+    readonly property color sapphire: "#74c7ec"
 
-    // Single accent used throughout the bar/dock. The Behavior means every
-    // binding using Theme.accent animates if this ever changes.
-    property color accent: lavender
+    // Single accent used throughout the bar/dock, picked by Mocha name in
+    // ~/.config/wayfire/profiles/accent -- the same file quickshell-flat,
+    // tmux and hyprland.lua (borders, on reload) read. Watched live, so
+    // `wf-profile accent mauve` recolors without a restart. The Behavior
+    // means every binding using Theme.accent animates on change.
+    property string accentName: "pink"
+    readonly property var palette: ({
+        rosewater: rosewater, flamingo: flamingo, pink: pink, mauve: mauve,
+        red: red, maroon: maroon, peach: peach, yellow: yellow, green: green,
+        teal: teal, sky: sky, sapphire: sapphire, blue: blue, lavender: lavender
+    })
+    property color accent: palette[accentName] || pink
+    property FileView accentFile: FileView {
+        path: Quickshell.env("HOME") + "/.config/wayfire/profiles/accent"
+        preload: true
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+    }
+    // textChanged fires on the first load and on every reload.
+    property Connections accentFileWatcher: Connections {
+        target: root.accentFile
+        function onTextChanged() {
+            var name = root.accentFile.text().trim();
+            if (name in root.palette) root.accentName = name;
+        }
+    }
+
+    // Desktop-only eye candy (the laptop stays minimal): arch-matx.
+    property FileView hostnameFile: FileView { path: "/etc/hostname"; blockLoading: true }
+    readonly property bool isDesktop: hostnameFile.text().trim() === "arch-matx"
+    // Animated shader wallpaper (Wallpaper.qml, copied from quickshell-flat).
+    readonly property bool shaderWallpaper: isDesktop
+    // The motion is slow: 60 looks as smooth as 240 at a quarter of the repaints.
+    readonly property int wallpaperFps: 60
     Behavior on accent {
         ColorAnimation { duration: animSlow; easing.type: easeOutCubic }
     }
@@ -107,7 +147,54 @@ QtObject {
     readonly property real expoMaxWidthFactor: 2.5
     readonly property int expoWorkspaceSpacing: 32
     readonly property int expoWorkspacePadding: 14
-    readonly property real expoScrimAlpha: 0.55
+    // Layout: "grid" (wrapping rows of cards) or "column" (niri-style:
+    // workspaces stacked vertically, the selected one centred, the rest
+    // peeking in above/below; wheel/arrows scroll the stack).
+    readonly property string expoLayout: "column"
+    // Column layout: each card's preview is this fraction of the screen height.
+    readonly property real expoColumnHeight: 0.42
+
+    // ── Expo animation knobs (QML SpringAnimation: `spring` = stiffness,
+    // `damping` 0..1, lower = more overshoot; `mass` = heavier/slower).
+    // Open/close zoom: the current workspace shrinks from the real desktop
+    // into its card (and the picked card grows back out on close).
+    readonly property real expoZoomSpring: 2.6
+    readonly property real expoZoomDamping: 0.5
+    readonly property real expoZoomMass: 1.0
+    // Closing: stiffer and critically damped (no overshoot past the screen).
+    readonly property real expoCloseSpring: 4.5
+    readonly property real expoCloseDamping: 0.75
+    // The overlay crossfades to the live screen over the last this-much of
+    // the close (progress 1 -> 0), and unmaps below expoCloseUnmapAt.
+    readonly property real expoCloseFade: 0.35
+    readonly property real expoCloseUnmapAt: 0.04
+    // Every other card popping in (staggered) and out.
+    readonly property real expoCardSpring: 3.4
+    readonly property real expoCardDamping: 0.4
+    readonly property int expoStagger: 45            // ms between cards
+    readonly property real expoCardFromScale: 0.86   // cards grow from this
+    readonly property int expoCardRise: 40           // ...and rise this many px
+    // Hover / keyboard selection of cards and windows, the column scroll and
+    // dragged windows springing back.
+    readonly property real expoHoverSpring: 6.0
+    readonly property real expoHoverDamping: 0.42
+    readonly property real expoCardHoverScale: 1.025
+    readonly property real expoTileHoverScale: 1.06
+    readonly property real expoScrollSpring: 3.5
+    readonly property real expoScrollDamping: 0.38
+    // Glows (RectangularShadow, cheap): selected card and hovered window.
+    readonly property real expoGlowBlur: 28
+    readonly property real expoGlowAlpha: 0.55
+    readonly property int expoTileRadius: 6          // on-screen px at any zoom
+    // Backdrop: the aurora wallpaper (desktop) drawn again behind the cards,
+    // dimmed, zooming back from this scale and slowed to this speed.
+    readonly property real expoBackdropDim: 0.4
+    readonly property real expoBackdropZoom: 1.08
+    readonly property real expoWallpaperSpeed: 0.3
+    // Fallback backdrop (no shader wallpaper, i.e. the laptop).
+    readonly property real expoScrimAlpha: 0.7
+    // Drag a window this many px before it detaches from its card.
+    readonly property int expoDragThreshold: 8
 
     // Hold-Super navigation hints (SuperHints.qml)
     readonly property int superHintDelay: 600       // ms of holding Super before they appear

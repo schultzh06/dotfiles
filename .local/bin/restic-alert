@@ -1,0 +1,12 @@
+#!/bin/sh
+flag=/var/lib/restic-status/failed
+seen="$XDG_RUNTIME_DIR/restic-alerted"
+id=7317   # fixed ID so repeats replace the same notification
+
+if [ -f "$flag" ]; then
+    notify-send -u critical -a restic -r "$id" "Restic backup failing" "$(cat "$flag")"
+    touch "$seen"
+elif [ -f "$seen" ]; then
+    notify-send -a restic -r "$id" "Restic backup recovered" "Last run succeeded"
+    rm -f "$seen"
+fi
