@@ -25,7 +25,7 @@ button:focus,
 button:active,
 button:hover {
     background-color: #313244;
-    border-color: #f5c2e7;
+    border-color: #b4befe;
     outline-style: none;
 }
 

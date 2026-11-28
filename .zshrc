@@ -9,17 +9,18 @@ export EDITOR=nvim VISUAL=nvim   # sudoedit / sudo -e, git, crontab -e, etc.
 # reduce mode-switch lag/flicker in the prompt (optional but common with vi-mode)
 # (Starship handles its own vi indicator if you enable it)
 
-# Home / End
-bindkey -M viins '^[[H' beginning-of-line
-bindkey -M viins '^[[F' end-of-line
-bindkey -M vicmd '^[[H' beginning-of-line
-bindkey -M vicmd '^[[F' end-of-line
-
-# Ctrl-Left / Ctrl-Right (word jump) — kitty sends these xterm-style codes
-bindkey -M viins '^[[1;5C' forward-word
-bindkey -M viins '^[[1;5D' backward-word
-bindkey -M vicmd '^[[1;5C' forward-word
-bindkey -M vicmd '^[[1;5D' backward-word
+# Home / End / Ctrl-Left / Ctrl-Right. Bind every common encoding: kitty sends
+# ^[[H / ^[[F (^[OH / ^[OF in keypad mode), tmux (tmux-256color) sends ^[[1~ /
+# ^[[4~. In vi mode an unbound sequence is worse than a no-op: its ESC drops to
+# vicmd and the rest runs as vi commands (e.g. `~` flips case).
+for _km in viins vicmd; do
+  for _seq in '^[[H' '^[OH' '^[[1~' '^[[7~'; do bindkey -M $_km $_seq beginning-of-line; done
+  for _seq in '^[[F' '^[OF' '^[[4~' '^[[8~'; do bindkey -M $_km $_seq end-of-line; done
+  for _seq in '^[[1;5C' '^[[5C' '^[O5C' '^[Oc'; do bindkey -M $_km $_seq forward-word; done
+  for _seq in '^[[1;5D' '^[[5D' '^[O5D' '^[Od'; do bindkey -M $_km $_seq backward-word; done
+  bindkey -M $_km '^[[3~' delete-char
+done
+unset _km _seq
 
 # Standard editing keys in insert mode (these aren't vi defaults)
 bindkey -M viins '^A' beginning-of-line

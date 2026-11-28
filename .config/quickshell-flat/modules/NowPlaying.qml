@@ -60,12 +60,25 @@ Pill {
         elide: Text.ElideRight
         Layout.maximumWidth: 160
     }
+    // Separator dot as its own item so the row spacing sits evenly on both
+    // sides (a "· " prefix put 6px spacing on the left but only a space's
+    // width on the right). Negative margins trim the 6px gaps to ~4px.
     Text {
+        visible: artist.visible
+        Layout.leftMargin: -2
+        Layout.rightMargin: -2
+        font.family: Theme.fontFamily
+        font.pixelSize: 11
+        color: Theme.overlay1
+        text: "·"
+    }
+    Text {
+        id: artist
         visible: !root.compact && MediaState.hasMedia && MediaState.trackArtist.trim().length > 0
         font.family: Theme.fontFamily
         font.pixelSize: 11
         color: Theme.overlay1
-        text: "· " + MediaState.trackArtist
+        text: MediaState.trackArtist
         elide: Text.ElideRight
         Layout.maximumWidth: 90
     }

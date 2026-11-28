@@ -1,0 +1,34 @@
+/* Catppuccin Mocha (pink) GTK theme for GTK 4 / libadwaita apps, which ignore
+ * gtk-theme-name. Imported first so the traffic-light overrides below win. */
+@import url("file:///usr/share/themes/catppuccin-mocha-pink-standard+default/gtk-4.0/gtk-dark.css");
+
+/* macOS-style traffic-light window buttons (Catppuccin red/yellow/green),
+ * matching the Wayfire pixdecor title bars and ~/.config/gtk-3.0/gtk.css.
+ * Also applies to libadwaita apps, which always load this file. Button
+ * order comes from the GNOME button-layout setting (close,minimize,maximize
+ * on the left). Glyphs only show on hover; unfocused windows grey out. */
+windowcontrols {
+  border-spacing: 6px;
+}
+windowcontrols > button {
+  min-width: 14px;
+  min-height: 14px;
+  padding: 0;
+  margin: 0;
+  background: none;
+  box-shadow: none;
+}
+windowcontrols > button > image {
+  min-width: 13px;
+  min-height: 13px;
+  padding: 0;
+  border-radius: 100%;
+  color: transparent;
+  box-shadow: none;
+  -gtk-icon-size: 9px;
+}
+windowcontrols > button.close > image { background-color: #f38ba8; }
+windowcontrols > button.minimize > image { background-color: #f9e2af; }
+windowcontrols > button.maximize > image { background-color: #a6e3a1; }
+windowcontrols > button:hover > image { color: rgba(17, 17, 27, 0.7); }
+windowcontrols > button:backdrop > image { background-color: #45475a; }

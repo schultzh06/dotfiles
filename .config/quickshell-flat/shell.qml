@@ -11,6 +11,13 @@ ShellRoot {
     // Session lock (LockScreen.qml); `ipc call lock lock` from scripts/lock.sh.
     LockScreen {}
 
+    // Singletons load lazily; this one only writes a file for the patched
+    // expo plugin (workspace labels), so nothing else would load it.
+    readonly property bool expoLabelsLoaded: ExpoLabels.path.length > 0
+    // Same for the notification server: it has to own the D-Bus name from
+    // startup, not from the first time the sidebar is opened.
+    readonly property bool notificationsLoaded: NotificationState.historyMax > 0
+
     // `qs -p ~/.config/quickshell-flat ipc call sidebar toggle` -- opens it on
     // the screen with the focused window (Super+A in wayfire.ini).
     IpcHandler {
@@ -133,15 +140,30 @@ ShellRoot {
             required property var modelData
             screen: modelData
             visible: SidebarState.openOn === modelData.name || MenuState.screenName === modelData.name
+                || LauncherState.openOn === modelData.name
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"
             WlrLayershell.namespace: "quickshell-catcher"
             WlrLayershell.layer: WlrLayer.Top
+            // The sidebar shares the Top layer (so it slides out from under
+            // the panel) and may stack below this surface: cut its rect out
+            // of the input region so clicks inside it never land here.
+            mask: Region {
+                x: 0; y: 0; width: catchArea.width; height: catchArea.height
+                Region {
+                    intersection: Intersection.Subtract
+                    x: SidebarState.openOn === modelData.name ? Theme.sidebarMargin : 0
+                    y: catchArea.height - Theme.panelHeight - Theme.sidebarMargin - SidebarState.height
+                    width: SidebarState.openOn === modelData.name ? Theme.sidebarWidth : 0
+                    height: SidebarState.openOn === modelData.name ? SidebarState.height : 0
+                }
+            }
             MouseArea {
+                id: catchArea
                 anchors.fill: parent
                 acceptedButtons: Qt.AllButtons
-                onClicked: { SidebarState.close(); MenuState.close(); }
+                onClicked: { SidebarState.close(); MenuState.close(); LauncherState.close(); }
             }
         }
     }
@@ -266,15 +288,22 @@ ShellRoot {
             screen: modelData
             visible: SidebarState.openOn === modelData.name
             anchors { left: true; bottom: true }
-            margins { left: 8; bottom: 8 }
+            margins { left: Theme.sidebarMargin; bottom: Theme.sidebarMargin }
             exclusiveZone: 0
             implicitWidth: sidebar.implicitWidth
             implicitHeight: Math.min(sidebar.implicitHeight, (modelData ? modelData.height : 800) - Theme.panelHeight - 16)
             color: "transparent"
             // Unblurred on portrait screens, like the panel (both namespaces
-            // are in layer-slide's from_left).
+            // are in layer-slide's from_bottom: a short slide up + fade).
             WlrLayershell.namespace: Theme.isPortrait(modelData) ? "quickshell-sidebar-portrait" : "quickshell-sidebar"
-            WlrLayershell.layer: WlrLayer.Overlay
+            // Top, below the Overlay-layer panel, so it slides up from under
+            // the panel. Wayfire hides the whole Top layer under a fullscreen
+            // window, so over one it goes on Overlay (above the panel).
+            readonly property var focusedHere: Wayfire.focusedOn(modelData.name)
+            WlrLayershell.layer: focusedHere !== null && focusedHere.fullscreen ? WlrLayer.Overlay : WlrLayer.Top
+            // For the shared catcher's input cut-out.
+            onVisibleChanged: if (visible) SidebarState.height = implicitHeight
+            onImplicitHeightChanged: if (visible) SidebarState.height = implicitHeight
             // OnDemand (not Exclusive): only so Escape can close it.
             WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
@@ -313,6 +342,118 @@ ShellRoot {
             Modules.VolumeOsd {
                 id: volumeOsd
                 anchors.fill: parent
+            }
+        }
+    }
+
+    // Notification popups (NotificationState; this shell is the
+    // notification daemon): top-right column on NotificationState.popupScreen,
+    // sized to its cards (blur covers the whole surface, so no slack).
+    // Overlay layer so critical ones show over fullscreen windows; input
+    // only on the cards. Takes keyboard focus only while a reply is typed.
+    // Cards animate themselves, so there's no layer-slide rule.
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            visible: NotificationState.popupScreen === modelData.name && NotificationState.popups.count > 0
+            anchors { top: true; right: true }
+            margins { top: 12; right: 12 }
+            exclusionMode: ExclusionMode.Ignore
+            implicitWidth: popups.width
+            implicitHeight: Math.max(1, popups.implicitHeight)
+            color: "transparent"
+            mask: Region { item: popups }
+            WlrLayershell.namespace: Theme.isPortrait(modelData) ? "quickshell-notifications-portrait" : "quickshell-notifications"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: popups.replying ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+
+            Modules.NotificationPopups {
+                id: popups
+            }
+        }
+    }
+
+    // Workspace OSD (WorkspaceNames): the switched-to workspace's name,
+    // top-centre in the volume OSD's style, click-through. Namespace
+    // `quickshell-workspace` slides down via layer-slide's from_top rule.
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            visible: WorkspaceNames.osdScreen === modelData.name
+            anchors { top: true }
+            margins { top: Theme.workspaceOsdMargin }
+            exclusionMode: ExclusionMode.Ignore
+            implicitWidth: workspaceOsd.implicitWidth
+            implicitHeight: workspaceOsd.implicitHeight
+            color: "transparent"
+            mask: Region {}
+            WlrLayershell.namespace: "quickshell-workspace"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+            Modules.WorkspaceOsd {
+                id: workspaceOsd
+                anchors.fill: parent
+                screenName: modelData.name
+            }
+        }
+    }
+
+    // App launcher (LauncherState; Super+R -> scripts/launcher.sh), centred,
+    // Exclusive keyboard focus while open. Namespace `quickshell-launcher` is
+    // blurred and slid up by layer-slide's from_bottom rule; portrait screens
+    // get an unblurred namespace (blur breaks on rotated outputs). Outside
+    // clicks hit the shared catcher above.
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            visible: LauncherState.openOn === modelData.name
+            exclusionMode: ExclusionMode.Ignore
+            implicitWidth: launcher.implicitWidth
+            implicitHeight: launcher.implicitHeight
+            color: "transparent"
+            WlrLayershell.namespace: Theme.isPortrait(modelData) ? "quickshell-launcher-portrait" : "quickshell-launcher"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            onVisibleChanged: if (visible) launcher.begin()
+
+            Modules.Launcher {
+                id: launcher
+                anchors.fill: parent
+                portrait: Theme.isPortrait(modelData)
+            }
+        }
+    }
+
+    // Workspace rename field (Super+N -> ipc call workspaces rename), same
+    // top-centre spot; takes the keyboard exclusively until Enter/Escape.
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            visible: WorkspaceNames.renamingOn === modelData.name
+            anchors { top: true }
+            margins { top: Theme.workspaceOsdMargin }
+            exclusionMode: ExclusionMode.Ignore
+            implicitWidth: workspaceRename.implicitWidth
+            implicitHeight: workspaceRename.implicitHeight
+            color: "transparent"
+            WlrLayershell.namespace: "quickshell-workspace"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            onVisibleChanged: if (visible) workspaceRename.begin()
+
+            Modules.WorkspaceRename {
+                id: workspaceRename
+                anchors.fill: parent
+                screenName: modelData.name
             }
         }
     }

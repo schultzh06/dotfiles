@@ -1,0 +1,183 @@
+/* mocha-greet: hyprlock's look (Catppuccin Mocha) with a Windows-style bottom bar.
+   Widgets: .centre (clock, date, password entry, message)
+            .bottom (.user | .power | .session) */
+
+@define-color accent #f5c2e7;
+@define-color base #1e1e2e;
+@define-color mantle #181825;
+@define-color surface0 #313244;
+@define-color surface1 #45475a;
+@define-color overlay0 #6c7086;
+@define-color text #cdd6f4;
+@define-color subtext0 #a6adc8;
+@define-color red #f38ba8;
+@define-color yellow #f9e2af;
+
+* {
+    box-shadow: none;
+    font-family: "Inter";
+    outline: none;
+}
+
+window {
+    background-color: @base;
+    color: @text;
+}
+
+/* Centre: hyprlock's $TIME (64) and date (20) labels */
+.clock {
+    font-size: 64pt;
+    color: @text;
+}
+
+.date {
+    font-size: 20pt;
+    color: @subtext0;
+    margin-bottom: 80px;
+}
+
+/* hyprlock input-field: 300x50, rounding 10, outline 2 */
+entry.password {
+    background-color: @surface0;
+    color: @text;
+    border: 2px solid @accent;
+    border-radius: 10px;
+    min-height: 46px;
+    padding: 0 14px;
+    caret-color: transparent;  /* hyprlock has no caret */
+}
+
+entry.password text placeholder {
+    color: @overlay0;
+    font-style: italic;
+}
+
+/* Hide GTK's own bullets and selection; greeter.py draws hyprlock-style dots */
+entry.password text,
+entry.password text selection {
+    color: transparent;
+    background: none;
+}
+
+.dots {
+    color: @text;
+}
+
+entry.password.checking {
+    border-color: @yellow;
+}
+
+entry.password.failed {
+    border-color: @red;
+}
+
+.message {
+    margin-top: 12px;
+    color: @subtext0;
+    font-size: 11pt;
+}
+
+.message.error {
+    color: @red;
+    font-style: italic;
+}
+
+/* Bottom bar */
+.bottom {
+    margin: 0 32px 28px 32px;
+}
+
+.username {
+    color: @text;
+    font-size: 13pt;
+    font-weight: 500;
+}
+
+.power button {
+    background: none;
+    border: none;
+    color: @text;
+    font-family: "Symbols Nerd Font";
+    font-size: 22pt;
+    min-width: 48px;
+    min-height: 48px;
+    padding: 0;
+    border-radius: 10px;
+}
+
+/* Hover/press only recolour, no fill */
+.power button:hover,
+.power button:active,
+.power button:hover label,
+.power button:active label {
+    color: @accent;
+    background: none;
+}
+
+/* Session picker and (multi-user only) user picker */
+dropdown > button {
+    background: none;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    color: @text;
+    font-size: 12pt;
+    min-height: 40px;
+    padding: 0 12px;
+}
+
+dropdown > button:hover,
+dropdown > button:active,
+dropdown > button:checked {
+    background: none;
+    color: @accent;
+}
+
+dropdown > button:hover arrow,
+dropdown > button:checked arrow,
+dropdown > button:hover label,
+dropdown > button:checked label {
+    color: @accent;
+}
+
+dropdown > button:focus-visible {
+    border-color: @accent;
+}
+
+dropdown arrow {
+    color: @subtext0;
+}
+
+popover contents {
+    background-color: @mantle;
+    border: 2px solid @surface1;
+    border-radius: 10px;
+    color: @text;
+    padding: 6px;
+}
+
+popover arrow {
+    background-color: @mantle;
+    border: 2px solid @surface1;
+}
+
+popover listview row {
+    border-radius: 8px;
+    padding: 6px 10px;
+}
+
+popover listview row:hover,
+popover listview row:selected {
+    background: none;
+    color: @accent;
+}
+
+popover listview row check {
+    color: @accent;
+}
+
+tooltip {
+    background-color: @mantle;
+    color: @text;
+    border: 1px solid @surface1;
+    border-radius: 8px;
+}

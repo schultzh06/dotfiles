@@ -9,12 +9,13 @@
 A profile is a fragment of wayfire.ini listing only the keys that differ
 between looks; applying it rewrites those keys in place (Wayfire reloads the
 file live) and restarts the shell named in its [autostart] shell key.
-`@accent@` in a profile is replaced by the accent's hex color.
+`@accent@` in a profile is replaced by the accent's hex color, and
+`@accent_tile@` by the accent tile color (see below).
 
 A profile's [templates] section (not written to wayfire.ini) maps output
 files to templates, `dest = template`; templates are rendered with
 `@accent@` -> #rrggbb on every apply and accent change, so per-profile styles
-for wofi/mako/wlogout follow the accent. Also `@accent_rgb@` -> r;g;b
+for wofi/wlogout follow the accent. Also `@accent_rgb@` -> r;g;b
 (decimal, for raw SGR escapes) and `@accent_tile@` -> #rrggbb, the accent at
 18% over mantle (the Arch tile's fill, as in tmux/accent.sh).
 """
@@ -45,6 +46,12 @@ def read(path, default=""):
         return default
 
 
+def accent_tile(accent_hex):
+    rgb = [int(accent_hex[i:i + 2], 16) for i in (0, 2, 4)]
+    mantle = (0x18, 0x18, 0x25)
+    return "".join(f"{m + (a - m) * 18 // 100:02x}" for a, m in zip(rgb, mantle))
+
+
 def parse_profile(name, accent_hex):
     path = os.path.join(DIR, name + ".ini")
     if not os.path.exists(path):
@@ -62,14 +69,15 @@ def parse_profile(name, accent_hex):
         if cur is sections.get("templates"):
             cur[os.path.expanduser(key.strip())] = os.path.expanduser(value.strip())
         else:
-            cur[key.strip()] = value.replace("@accent@", "\\#" + accent_hex.upper() + "FF")
+            cur[key.strip()] = (value
+                .replace("@accent_tile@", "\\#" + accent_tile(accent_hex).upper() + "FF")
+                .replace("@accent@", "\\#" + accent_hex.upper() + "FF"))
     return sections
 
 
 def render_templates(sections, accent_hex):
     rgb = [int(accent_hex[i:i + 2], 16) for i in (0, 2, 4)]
-    mantle = (0x18, 0x18, 0x25)
-    tile = "".join(f"{m + (a - m) * 18 // 100:02x}" for a, m in zip(rgb, mantle))
+    tile = accent_tile(accent_hex)
     for dest, src in sections.get("templates", {}).items():
         with open(src) as f:
             text = (f.read()
@@ -142,7 +150,7 @@ def restart_shell(sections):
 
 # Other [autostart] entries a profile may change, and the process each
 # runs, so switching profiles restarts them with the new command.
-RESTARTABLE = {"notifications": "mako", "wallpaper": "swaybg"}
+RESTARTABLE = {"wallpaper": "swaybg"}
 
 
 def restart_autostart_extras(sections):
@@ -164,9 +172,6 @@ def apply(name, restart=True):
     if restart:
         restart_shell(sections)
         restart_autostart_extras(sections)
-    else:
-        # Accent change: mako re-reads its (re-rendered) config in place.
-        subprocess.run(["makoctl", "reload"], stderr=subprocess.DEVNULL)
 
 
 def main(argv):

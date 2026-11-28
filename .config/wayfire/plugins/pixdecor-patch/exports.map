@@ -1,0 +1,11 @@
+/* Only Wayfire's two plugin entry points are exported. Wayfire dlopen()s
+ * plugins RTLD_GLOBAL and stock libpixdecor.so stays mapped once loaded
+ * (GNU unique symbols), so with default exports this copy's internal calls
+ * would bind to the stock code and the patch would never run. */
+{
+    global:
+        newInstance;
+        getWayfireVersion;
+    local:
+        *;
+};

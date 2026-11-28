@@ -95,9 +95,13 @@ QtObject {
     readonly property string fontFamily: "Inter"
     readonly property string iconFontFamily: "Symbols Nerd Font"
 
-    // Flat-profile wofi (~/.config/wofi/flat.sh toggles it); same command as
-    // Super+R (command_launcher in profiles/flat.ini).
-    readonly property var launcherCommand: [Quickshell.env("HOME") + "/.config/wofi/flat.sh"]
+    // App launcher grid (LauncherState, modules/Launcher.qml): columns x
+    // visible rows of cells, each a big icon with the name below.
+    readonly property int launcherColumns: 6
+    readonly property int launcherRows: 4
+    readonly property int launcherCellWidth: 112
+    readonly property int launcherCellHeight: 108
+    readonly property int launcherIconSize: 48
 
 
     // Bottom panel (Panel.qml): full-width, slightly translucent. Pills sit inside it with
@@ -107,6 +111,14 @@ QtObject {
     readonly property real panelOpacity: 0.65
     // Portrait screens get no blur (see isPortrait), so less see-through.
     readonly property real panelOpacityUnblurred: 0.9
+    // Panel background stripes (modules/PanelStripes.qml), the boot
+    // background's diagonal look (~/.config/refind): [left block, centre,
+    // right block], the outer blocks mirrored and sized to the wider side
+    // group plus panelStripePad; the slope is the boot background's
+    // (horizontal drift per unit of height: 200px over 603px).
+    readonly property var panelStripes: [base, mantle, crust]
+    readonly property real panelStripeSlope: 200 / 603
+    readonly property int panelStripePad: 24
     function panelOpacityFor(screen) {
         return isPortrait(screen) ? panelOpacityUnblurred : panelOpacity;
     }
@@ -116,11 +128,33 @@ QtObject {
     readonly property int taskIconSize: 24
     readonly property int taskSlotWidth: 36
     readonly property int taskSlotHeight: 38
+    // Taskbar icon magnification (the Hyprland dock's, minus the dock
+    // growing): icons scale up from their bottom edge, out over the top of
+    // the panel (into tooltipReserve), by distance from the cursor. Radius
+    // and max are picked so neighbouring icons don't overlap at 36px slots.
+    readonly property real taskMagnifyMax: 1.7
+    readonly property int taskMagnifyRadius: 75
+    // How far a fully magnified icon also rises (px); less magnified ones
+    // rise proportionally.
+    readonly property int taskMagnifyLift: 6
+    // Launch bounce height (px) for taskbar icons.
+    readonly property int taskBounceHeight: 10
+    // Gap between the screen's top edge and the workspace name OSD /
+    // rename field (WorkspaceNames).
+    readonly property int workspaceOsdMargin: 16
+    // Wait before the workspace OSD comes down after a switch, so it lands
+    // as Wayfire's switch / expo zoom (350ms) ends instead of as it starts.
+    readonly property int workspaceOsdDelay: 300
     // Window title cards on taskbar icon hover (PreviewState,
     // modules/TaskPreview.qml). Disabled for now, not removed.
     readonly property bool taskPreviewsEnabled: false
 
-    readonly property int sidebarWidth: 400
+    // The sidebar is a two-column start menu; the left (pinned apps +
+    // notifications) column is sidebarLeftWidth, the right one takes the rest.
+    readonly property int sidebarWidth: 860
+    readonly property int sidebarLeftWidth: 460
+    // Gap between the sidebar and the screen's left edge / the panel.
+    readonly property int sidebarMargin: 8
 
     // Portrait (rotated) screen: Panel.qml switches to its compact layout,
     // and shell.qml keeps the panel/sidebar out of Wayfire's blur.

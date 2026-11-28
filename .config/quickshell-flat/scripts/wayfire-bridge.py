@@ -5,7 +5,8 @@ Wayfire's IPC is length-prefixed binary JSON, which Quickshell's Process/
 SplitParser can't speak directly. This keeps two connections open (one
 watching events, one for queries/commands) and translates to newline JSON:
 
-  stdout: one {"outputs": [...], "views": [...]} snapshot per state change
+  stdout: one {"outputs": [...], "views": [...], "focusedOutput": name}
+          snapshot per state change
   stdin:  {"focus": <view id>}                -- focus, un-minimizing and
                                                 switching workspace first
           {"method": "...", "data": {...}}    -- any raw IPC call
@@ -107,7 +108,9 @@ def snapshot(cmd):
             "focusTs": v.get("last-focus-timestamp") or 0,
         })
     views.sort(key=lambda v: v["id"])
-    return {"outputs": sorted(outputs.values(), key=lambda o: o["x"]), "views": views}
+    focused = call(cmd, "window-rules/get-focused-output").get("info") or {}
+    return {"outputs": sorted(outputs.values(), key=lambda o: o["x"]), "views": views,
+            "focusedOutput": focused.get("name", "")}
 
 
 def focus(cmd, view_id):

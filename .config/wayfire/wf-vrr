@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# wf-vrr: run a game with VRR enabled on one Wayfire output, inside gamescope.
+#
+#   wf-vrr [-r FPS] [-o OUTPUT] [-G] [--] command...
+#
+#   -r FPS     frame cap (gamescope -r); ignored with -G (cap in MangoHud.conf)
+#   -o OUTPUT  output to enable VRR on (default DP-1)
+#   -G         no gamescope: just toggle VRR and run the command
+#
+# Steam launch option:  wf-vrr -r 120 %command%
+#
+# Wayfire's `vrr` is all-or-nothing (no fullscreen-only mode), and the G40B
+# flickers with VRR on an idle desktop, so the ini keeps vrr = false and this
+# flips it on only while the game runs. Edits wayfire.ini (live reload), never
+# the set-config-options IPC, which would lock the option. Leave FreeSync on in
+# the monitor OSD: toggling it there re-plugs the monitor and moves windows.
+#
+# Several wf-vrr games at once are refcounted; the last to exit restores the
+# output's original value.
+set -euo pipefail
+
+ini="${XDG_CONFIG_HOME:-$HOME/.config}/wayfire.ini"
+output=DP-1
+fps=
+use_gamescope=1
+
+usage() { sed -n '2,10s/^# \{0,1\}//p' "$0"; exit "${1:-0}"; }
+
+while getopts ':r:o:Gh' opt; do
+    case $opt in
+        r) [[ $OPTARG =~ ^[0-9]+$ ]] || { echo "wf-vrr: -r needs a number" >&2; exit 2; }
+           fps=$OPTARG ;;
+        o) output=$OPTARG ;;
+        G) use_gamescope= ;;
+        h) usage ;;
+        :) echo "wf-vrr: -$OPTARG needs a value" >&2; usage 2 ;;
+        *) echo "wf-vrr: unknown option -$OPTARG" >&2; usage 2 ;;
+    esac
+done
+shift $((OPTIND - 1))
+[[ ${1-} == -- ]] && shift
+(( $# )) || usage 2
+
+if [[ $use_gamescope ]] && ! command -v gamescope >/dev/null; then
+    echo "wf-vrr: gamescope not installed (sudo pacman -S gamescope), or pass -G" >&2
+    exit 1
+fi
+
+grep -q "^\[output:$output\]" "$ini" || { echo "wf-vrr: no [output:$output] in $ini" >&2; exit 1; }
+
+# Read / write a key inside the [output:NAME] section only.
+get_key() {
+    sed -n "/^\[output:$output\]/,/^\[/{s/^$1 = //p}" "$ini" | head -n1
+}
+set_vrr() {
+    sed -i "/^\[output:$output\]/,/^\[/{s/^vrr = .*/vrr = $1/}" "$ini"
+}
+
+state="${XDG_RUNTIME_DIR:-/tmp}/wf-vrr-$output"
+lock="$state.lock"
+
+# Refcount: first user saves the original value and enables VRR.
+exec 9>"$lock"
+flock 9
+if [[ -s $state.count ]]; then
+    echo $(( $(<"$state.count") + 1 )) >"$state.count"
+else
+    get_key vrr >"$state.orig"
+    echo 1 >"$state.count"
+    set_vrr true
+fi
+flock -u 9
+
+restore() {
+    flock 9
+    local n=$(( $(<"$state.count") - 1 ))
+    if (( n <= 0 )); then
+        set_vrr "$(<"$state.orig")"
+        rm -f "$state.count" "$state.orig"
+    else
+        echo "$n" >"$state.count"
+    fi
+    flock -u 9
+}
+trap restore EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
+if [[ $use_gamescope ]]; then
+    # Match gamescope's size to the output's mode (e.g. 1920x1080@239760).
+    mode=$(get_key mode)
+    res=${mode%%@*}
+    [[ $res =~ ^([0-9]+)x([0-9]+)$ ]] || res=1920x1080
+    w=${res%x*} h=${res#*x}
+    gs=(gamescope -W "$w" -H "$h" -w "$w" -h "$h" -f)
+    [[ $fps ]] && gs+=(-r "$fps")
+    # Not exec: the EXIT trap has to run to turn VRR back off.
+    "${gs[@]}" -- "$@"
+else
+    # MANGOHUD_CONFIG would replace MangoHud.conf wholesale, so don't touch it.
+    [[ $fps ]] && echo "wf-vrr: -r ignored with -G; set fps_limit in MangoHud.conf" >&2
+    "$@"
+fi

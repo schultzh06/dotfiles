@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="round-corners">
+		<_short>Round Corners</_short>
+		<_long>Rounded window corners that redraw the decoration border along the curve. Not applied to fullscreen windows.</_long>
+		<category>Effects</category>
+		<option name="radius" type="int">
+			<_short>Corner radius</_short>
+			<_long>Corner radius in logical pixels.</_long>
+			<default>8</default>
+			<min>0</min>
+			<max>64</max>
+		</option>
+		<option name="border_color_active" type="color">
+			<_short>Focused outline color</_short>
+			<_long>Outline of the focused window (drawn at the decoration's border width).</_long>
+			<default>#B4BEFEFF</default>
+		</option>
+		<option name="border_color_inactive" type="color">
+			<_short>Unfocused outline color</_short>
+			<_long>Outline of unfocused windows.</_long>
+			<default>#313244FF</default>
+		</option>
+		<option name="fade_duration" type="animation">
+			<_short>Focus fade</_short>
+			<_long>How long the outline (and, with the patched pixdecor, the titlebar) takes to fade between the unfocused and focused colors. 0 = instant.</_long>
+			<default>150ms linear</default>
+		</option>
+		<option name="round_maximized" type="bool">
+			<_short>Round maximized windows</_short>
+			<_long>Also round windows that are tiled on all four edges.</_long>
+			<default>false</default>
+		</option>
+	</plugin>
+</wayfire>

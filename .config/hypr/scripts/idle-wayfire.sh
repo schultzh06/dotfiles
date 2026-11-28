@@ -108,7 +108,11 @@ case "$step" in
             rm -f "$state/kbd-off"
         fi
         if [ -e "$state/warn-id" ]; then
-            makoctl dismiss -n "$(cat "$state/warn-id")" 2>/dev/null
+            # Any notification daemon (quickshell-flat's own, normally).
+            wid=$(cat "$state/warn-id")
+            [ -n "$wid" ] && gdbus call --session --dest org.freedesktop.Notifications \
+                --object-path /org/freedesktop/Notifications \
+                --method org.freedesktop.Notifications.CloseNotification "$wid" >/dev/null 2>&1
             rm -f "$state/warn-id"
         fi
         ;;

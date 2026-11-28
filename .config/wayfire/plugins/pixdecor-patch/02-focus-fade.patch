@@ -1,0 +1,185 @@
+diff --git a/src/deco-subsurface.cpp b/src/deco-subsurface.cpp
+index fef9f33..25ce0ff 100644
+--- a/src/deco-subsurface.cpp
++++ b/src/deco-subsurface.cpp
+@@ -27,6 +27,7 @@
+ 
+ #include <cairo.h>
+ #include "shade.hpp"
++#include "fade.hpp"
+ 
+ 
+ namespace wf
+@@ -106,6 +107,9 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
+     int current_thickness;
+     int current_titlebar;
+     wf::pointf_t current_cursor_position;
++    // Local patch: titlebar color fade on focus changes, timed by
++    // [round-corners] fade_duration (150ms if that plugin isn't loaded).
++    std::unique_ptr<focus_fade_t> fade;
+ 
+     simple_decoration_node_t(wayfire_toplevel_view view) :
+         node_t(false),
+@@ -117,6 +121,10 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
+     {
+         this->_view = view->weak_from_this();
+         view->connect(&title_set);
++        fade = std::make_unique<focus_fade_t>(view->activated, [this]
++        {
++            wf::scene::damage_node(shared_from_this(), get_bounding_box());
++        });
+ 
+         // make sure to hide frame if the view is fullscreen
+         update_decoration_size();
+@@ -180,7 +188,8 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
+         {
+             wf::gles::bind_render_buffer(data.target);
+ 
+-            theme.render_background(data, geometry, activated, current_cursor_position);
++            theme.render_background(data, geometry, activated, current_cursor_position,
++                fade ? fade->value() : -1);
+ 
+             if (((std::string(titlebar_opt) == "never") ||
+                  ((std::string(titlebar_opt) == "maximized") && !maximized) ||
+@@ -586,6 +595,7 @@ simple_decorator_t::simple_decorator_t(wayfire_toplevel_view view)
+ 
+     on_view_activated = [this] (auto)
+     {
++        deco->fade->start(this->view->activated, this->view->get_output());
+         wf::scene::damage_node(deco, deco->get_bounding_box());
+     };
+ 
+diff --git a/src/deco-theme.cpp b/src/deco-theme.cpp
+index 32a2ced..f3cdfd6 100644
+--- a/src/deco-theme.cpp
++++ b/src/deco-theme.cpp
+@@ -121,15 +121,24 @@ void pixdecor_theme_t::set_maximize(bool state)
+  * @param active Whether to use active or inactive colors
+  */
+ void pixdecor_theme_t::render_background(const wf::scene::render_instruction_t& data,
+-    wf::geometry_t rectangle, bool active, wf::pointf_t p)
++    wf::geometry_t rectangle, bool active, wf::pointf_t p, double fade)
+ {
+     if ((std::string(effect_type) == "none") && (std::string(overlay_engine) == "none"))
+     {
++        // Local patch: fade (0 = inactive .. 1 = active) blends the colors.
++        wf::color_t color = get_decor_color(active);
++        if (fade >= 0)
++        {
++            wf::color_t a = fg, i = bg;
++            color = {i.r + (a.r - i.r) * fade, i.g + (a.g - i.g) * fade,
++                i.b + (a.b - i.b) * fade, i.a + (a.a - i.a) * fade};
++        }
++
+         data.pass->custom_gles_subpass(data.target, [&]
+         {
+             wf::gles::for_each_scissor_rect(data.target, data.damage, [=] ()
+             {
+-                OpenGL::render_rectangle(rectangle, get_decor_color(active),
++                OpenGL::render_rectangle(rectangle, color,
+                     wf::gles::render_target_orthographic_projection(data.target));
+             });
+         });
+diff --git a/src/deco-theme.hpp b/src/deco-theme.hpp
+index 141c65d..34ff499 100644
+--- a/src/deco-theme.hpp
++++ b/src/deco-theme.hpp
+@@ -53,7 +53,7 @@ class pixdecor_theme_t
+      * @param active Whether to use active or inactive colors
+      */
+     void render_background(const wf::scene::render_instruction_t& data,
+-        wf::geometry_t rectangle, bool active, wf::pointf_t p);
++        wf::geometry_t rectangle, bool active, wf::pointf_t p, double fade = -1);
+ 
+     /**
+      * Render the given text on a cairo_surface_t with the given size.
+diff --git a/src/fade.hpp b/src/fade.hpp
+new file mode 100644
+index 0000000..d0f63b0
+--- /dev/null
++++ b/src/fade.hpp
+@@ -0,0 +1,84 @@
++// Local patch (pixdecor-patch focus-fade.patch), a copy of round-corners/fade.hpp:
++// a 0 (unfocused) .. 1 (focused) value that eases over
++// [round-corners] fade_duration whenever the view's activated state changes,
++// redrawing the view every frame while it runs.
++#pragma once
++
++#include <algorithm>
++#include <functional>
++#include <wayfire/core.hpp>
++#include <wayfire/output.hpp>
++#include <wayfire/render-manager.hpp>
++#include <wayfire/util/duration.hpp>
++#include <wayfire/config/config-manager.hpp>
++#include <wayfire/config/option-wrapper.hpp>
++
++namespace
++{
++inline std::shared_ptr<wf::config::option_t<wf::animation_description_t>> fade_duration_option()
++{
++    auto opt = wf::get_core().config->get_option<wf::animation_description_t>("round-corners/fade_duration");
++    if (!opt)
++    {
++        opt = wf::create_option<wf::animation_description_t>(
++            wf::animation_description_t{150, wf::animation::smoothing::linear, "linear"});
++    }
++
++    return opt;
++}
++
++struct focus_fade_t
++{
++    wf::animation::simple_animation_t anim{fade_duration_option()};
++    std::function<void()> damage;
++
++    focus_fade_t(bool active, std::function<void()> damage) : damage(std::move(damage))
++    {
++        anim.set(active ? 1 : 0, active ? 1 : 0);
++    }
++
++    // Starts the fade towards @active on @output (where the view is shown).
++    void start(bool active, wf::output_t *output)
++    {
++        anim.animate(active ? 1 : 0);
++        if (output && (hooked != output))
++        {
++            unhook();
++            hooked = output;
++            output->render->add_effect(&pre_hook, wf::OUTPUT_EFFECT_PRE);
++        }
++
++        damage();
++    }
++
++    double value() const
++    {
++        return std::clamp((double)anim, 0.0, 1.0);
++    }
++
++    ~focus_fade_t()
++    {
++        unhook();
++    }
++
++  private:
++    wf::output_t *hooked = nullptr;
++    wf::effect_hook_t pre_hook = [=] ()
++    {
++        damage();
++        if (!anim.running())
++        {
++            unhook();
++        }
++    };
++
++    void unhook()
++    {
++        if (hooked)
++        {
++            hooked->render->rem_effect(&pre_hook);
++            hooked = nullptr;
++        }
++    }
++};
++}

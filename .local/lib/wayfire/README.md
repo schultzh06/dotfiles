@@ -26,4 +26,26 @@ build without the gradient: point `plugins =` back at it to drop the effect.
 plugins/scale/libscale.so`, copied here as `lib*-dragfix.so` under a new name so a running Wayfire never has a loaded file overwritten), or removed from the plugin list. Plugins built against
 an older Wayfire may fail to load or crash it.
 
+From r8, `libexpo-dragfix-rN.so` also has `expo-labels.patch` (on top of both; r9 adds the fade):
+a card at each workspace preview's top-left with the workspace number, its
+quickshell-flat name (if renamed) and the icon of every app with a window on
+that workspace (apps whose windows there are all minimized are dimmed). It reads
+`$XDG_RUNTIME_DIR/quickshell-flat/expo-labels.json` (accent, names, app-id ->
+PNG icon paths; written by quickshell-flat's `ExpoLabels.qml`) each time expo
+opens; window lists come live from the workspace set. The labels fade in once the zoom-out finishes and fade out as soon as a workspace is chosen. Also only `expo.cpp` plus
+a new `expo-labels.hpp`. **Undo:** point `plugins =` back at `libexpo-dragfix-r7.so`.
+Apply order: `move-drag-visibility.patch`, `expo-gradient.patch`, `expo-labels.patch`.
+
 `liblayer-slide-rN.so` and `libswipe-gestures-rN.so` are not patched stock plugins: they are built from `~/.config/wayfire/plugins/layer-slide/` and `~/.config/wayfire/plugins/swipe-gestures/` (see their READMEs) and must be rebuilt the same way after a Wayfire update.
+
+`libwobbly-hzfix-rN.so` is the stock `wobbly` plugin with `wobbly-hz.patch`
+applied, loaded in place of `wobbly`. **Why:** upstream advances the spring
+model by a fixed 16 ms per frame until the window has velocity (grab and
+release), so that phase runs ~3.8x real time at 240 Hz vs ~2.3x at 144 Hz and
+windows wobbled visibly less on DP-1. The patch always steps by real elapsed
+time, and integrates at 120 Hz (`WOBBLY_STEP_HZ`) instead of upstream's fixed
+15 ms (~66 Hz) steps, with each step scaled so friction/spring_k feel the same;
+on DP-1 the shape now changes every other frame instead of every 3-4. It also links with `-Wl,-Bsymbolic` so the plugin's (global, C) wobbly
+functions bind to its own copy when hot-loaded next to an older one.
+Build target: `ninja -C build plugins/wobbly/libwobbly.so`. **Undo:** put
+`wobbly` back in the `plugins =` line.

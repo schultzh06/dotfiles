@@ -1,0 +1,582 @@
+--- a/plugins/single_plugins/expo.cpp
++++ b/plugins/single_plugins/expo.cpp
+@@ -21,6 +21,7 @@
+ #include <wayfire/plugins/common/key-repeat.hpp>
+ 
+ #include "expo-gradient.hpp"
++#include "expo-labels.hpp"
+ 
+ /* TODO: this file should be included in some header maybe(plugin.hpp) */
+ #include <linux/input-event-codes.h>
+@@ -291,6 +292,7 @@
+ 
+         input_grab->grab_input(wf::scene::layer::OVERLAY);
+         state.active = true;
++        labels.load();
+         state.button_pressed  = false;
+         state.accepting_input = true;
+         start_zoom(true);
+@@ -353,6 +355,7 @@
+     void deactivate()
+     {
+         state.accepting_input = false;
++        labels.hide();
+         start_zoom(false);
+         output->wset()->set_workspace(target_ws);
+         for (size_t i = 0; i < keyboard_select_cbs.size(); i++)
+@@ -698,6 +701,8 @@
+     }
+ 
+     expo_gradient_t gradient;
++    // Number / name / app icons on each workspace preview.
++    expo_labels_t labels;
+ 
+     // Paint the animated gradient over the wall's flat background colour:
+     // everything in the output except the workspace previews.
+@@ -716,6 +721,8 @@
+         }
+ 
+         gradient.render(ev->target, area, background_color);
++        labels.render(output, ev->target, bbox, viewport,
++            [this] (wf::point_t ws) { return wall->get_workspace_rectangle(ws); });
+     };
+ 
+     wf::effect_hook_t pre_frame = [=] ()
+@@ -726,7 +733,11 @@
+         if (zoom_animation.running())
+         {
+             wall->set_viewport(zoom_animation);
+-        } else if (!state.zoom_in)
++        } else if (state.zoom_in)
++        {
++            // Fully zoomed out: bring the workspace labels in.
++            labels.show();
++        } else
+         {
+             finalize_and_exit();
+             return;
+@@ -786,6 +797,7 @@
+     void finalize_and_exit()
+     {
+         state.active = false;
++        labels.free();
+         if (drag_helper->view)
+         {
+             drag_helper->handle_input_released();
+@@ -809,6 +821,7 @@
+         }
+ 
+         gradient.free();
++        labels.free();
+     }
+ };
+ 
+--- /dev/null
++++ b/plugins/single_plugins/expo-labels.hpp
+@@ -0,0 +1,506 @@
++#pragma once
++
++// Workspace labels on expo's previews: a card at each preview's top-left
++// with the workspace number (accent chip), its custom name if any, and the
++// icon of every app with a window on that workspace -- minimized-only apps
++// dimmed, so a minimized window is easy to find.
++//
++// Names, accent and icons come from quickshell-flat (ExpoLabels.qml), which
++// writes $XDG_RUNTIME_DIR/quickshell-flat/expo-labels.json:
++//   { "accent": "#rrggbb", "names": { "<output>:<n>": "name" },
++//     "icons": { "<app id, lowercase>": "/path/to.png" } }
++// It is re-read each time expo opens; the window lists are live. Labels are
++// laid out in full-size workspace units and scaled with the preview, so
++// they zoom with it. They fade in once the zoom-out has finished and fade
++// out as soon as a workspace is chosen. Anonymous namespace: see
++// expo-gradient.hpp.
++
++#include <wayfire/opengl.hpp>
++#include <wayfire/output.hpp>
++#include <wayfire/workspace-set.hpp>
++#include <wayfire/toplevel-view.hpp>
++#include <wayfire/plugins/common/cairo-util.hpp>
++#include <wayfire/nonstd/json.hpp>
++#include <pango/pangocairo.h>
++#include <algorithm>
++#include <cmath>
++#include <cstdlib>
++#include <fstream>
++#include <map>
++#include <sstream>
++#include <string>
++#include <vector>
++
++namespace
++{
++class expo_labels_t
++{
++    // Layout, in full-size workspace px (a 1920-wide workspace is 1920
++    // units); at rest in a 3x3 expo that's roughly a third of this.
++    static constexpr double L_H      = 84;  // card height
++    static constexpr double L_INSET  = 26;  // from the preview's corner
++    static constexpr double L_PAD    = 14;  // card padding
++    static constexpr double L_GAP    = 16;  // between chip, name and icons
++    static constexpr double L_CHIP_H = 56;
++    static constexpr double L_ICON   = 52;
++    static constexpr double L_ICON_GAP = 10;
++    static constexpr double L_NAME_MAX = 560;
++    // Texture px per unit: ~2x the resting preview scale, so downscaled
++    // text stays smooth and the zoom-in stays reasonably sharp.
++    static constexpr double L_K = 0.6;
++
++  public:
++    struct app_t
++    {
++        std::string id;
++        bool minimized_only;
++    };
++
++  private:
++    struct cell_t
++    {
++        std::string sig;
++        wf::owned_texture_t tex;
++    };
++
++    wf::color_t accent{0.796, 0.651, 0.969, 1.0}; // mauve until loaded
++    std::map<std::string, std::string> names;
++    std::map<std::string, std::string> icon_paths;
++    std::map<std::string, cairo_surface_t*> icons;
++    std::map<std::pair<int, int>, cell_t> cells;
++
++    // Fade: in once expo has finished zooming out, out as soon as a
++    // workspace is chosen. Eased from wherever the last fade left off.
++    static constexpr uint32_t FADE_IN_MS  = 180;
++    static constexpr uint32_t FADE_OUT_MS = 120;
++    bool fade_shown = false;
++    double fade_from = 0;
++    uint32_t fade_start = 0;
++
++    double alpha() const
++    {
++        uint32_t dur = fade_shown ? FADE_IN_MS : FADE_OUT_MS;
++        double t = std::min(1.0, (wf::get_current_time() - fade_start) / (double)dur);
++        double e = 1 - std::pow(1 - t, 3); // ease-out cubic
++        return fade_from + ((fade_shown ? 1.0 : 0.0) - fade_from) * e;
++    }
++
++    void fade_to(bool shown)
++    {
++        if (shown == fade_shown)
++        {
++            return;
++        }
++
++        fade_from  = alpha();
++        fade_shown = shown;
++        fade_start = wf::get_current_time();
++    }
++
++    static wf::color_t hex(const std::string& s, wf::color_t fallback)
++    {
++        if ((s.size() != 7) || (s[0] != '#'))
++        {
++            return fallback;
++        }
++
++        unsigned v = std::strtoul(s.c_str() + 1, nullptr, 16);
++        return {((v >> 16) & 0xff) / 255.0, ((v >> 8) & 0xff) / 255.0, (v & 0xff) / 255.0, 1.0};
++    }
++
++    static void rounded(cairo_t *cr, double x, double y, double w, double h, double r)
++    {
++        r = std::min(r, std::min(w, h) / 2);
++        cairo_new_sub_path(cr);
++        cairo_arc(cr, x + w - r, y + r, r, -M_PI / 2, 0);
++        cairo_arc(cr, x + w - r, y + h - r, r, 0, M_PI / 2);
++        cairo_arc(cr, x + r, y + h - r, r, M_PI / 2, M_PI);
++        cairo_arc(cr, x + r, y + r, r, M_PI, 3 * M_PI / 2);
++        cairo_close_path(cr);
++    }
++
++    static void rgba(cairo_t *cr, const wf::color_t& c, double a)
++    {
++        cairo_set_source_rgba(cr, c.r, c.g, c.b, a);
++    }
++
++    static PangoLayout *text_layout(cairo_t *cr, const std::string& text, const char *font,
++        double size_u, double max_w_u = -1)
++    {
++        PangoLayout *layout = pango_cairo_create_layout(cr);
++        PangoFontDescription *desc = pango_font_description_from_string(font);
++        pango_font_description_set_absolute_size(desc, size_u * L_K * PANGO_SCALE);
++        pango_layout_set_font_description(layout, desc);
++        pango_font_description_free(desc);
++        if (max_w_u > 0)
++        {
++            pango_layout_set_width(layout, max_w_u * L_K * PANGO_SCALE);
++            pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_END);
++        }
++
++        pango_layout_set_text(layout, text.c_str(), -1);
++        return layout;
++    }
++
++    // Text width in units.
++    static double text_w(PangoLayout *layout)
++    {
++        int w, h;
++        pango_layout_get_pixel_size(layout, &w, &h);
++        return w / L_K;
++    }
++
++    static void draw_text(cairo_t *cr, PangoLayout *layout, double x_u, double center_y_u)
++    {
++        int w, h;
++        pango_layout_get_pixel_size(layout, &w, &h);
++        cairo_move_to(cr, x_u * L_K, center_y_u * L_K - h / 2.0);
++        pango_cairo_show_layout(cr, layout);
++    }
++
++    cairo_surface_t *icon_for(const std::string& id)
++    {
++        auto it = icons.find(id);
++        if (it != icons.end())
++        {
++            return it->second;
++        }
++
++        cairo_surface_t *surface = nullptr;
++        auto path = icon_paths.find(id);
++        if (path != icon_paths.end())
++        {
++            surface = cairo_image_surface_create_from_png(path->second.c_str());
++            if (cairo_surface_status(surface) != CAIRO_STATUS_SUCCESS)
++            {
++                cairo_surface_destroy(surface);
++                surface = nullptr;
++            }
++        }
++
++        icons[id] = surface;
++        return surface;
++    }
++
++    // Live: the apps with a window on workspace ws, in a stable order.
++    static std::vector<app_t> apps_on(wf::output_t *output, wf::point_t ws)
++    {
++        std::vector<app_t> apps;
++        for (auto& view : output->wset()->get_views(wf::WSET_MAPPED_ONLY, ws))
++        {
++            std::string id = view->get_app_id();
++            std::transform(id.begin(), id.end(), id.begin(), ::tolower);
++            auto it = std::find_if(apps.begin(), apps.end(), [&] (auto& a) { return a.id == id; });
++            if (it == apps.end())
++            {
++                apps.push_back({id, view->minimized});
++            } else if (!view->minimized)
++            {
++                it->minimized_only = false;
++            }
++        }
++
++        std::stable_sort(apps.begin(), apps.end(),
++            [] (const app_t& a, const app_t& b) { return a.id < b.id; });
++        return apps;
++    }
++
++  public:
++    // The label as a cairo surface (caller destroys it); separate from the
++    // texture upload so it can be rendered offline.
++    cairo_surface_t *draw_surface(int number, const std::string& name, const std::vector<app_t>& apps,
++        double max_w)
++    {
++        const wf::color_t base{0.094, 0.094, 0.145, 1};      // mantle
++        const wf::color_t surface0{0.192, 0.196, 0.267, 1};
++        const wf::color_t surface1{0.271, 0.278, 0.353, 1};
++        const wf::color_t text{0.804, 0.839, 0.957, 1};
++        const wf::color_t subtext{0.651, 0.678, 0.784, 1};
++
++        // Measure on a scratch surface first.
++        cairo_surface_t *scratch = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
++        cairo_t *mcr = cairo_create(scratch);
++        PangoLayout *num  = text_layout(mcr, std::to_string(number), "Inter Bold", 30);
++        PangoLayout *nm   = name.empty() ? nullptr : text_layout(mcr, name, "Inter Semi-Bold", 32, L_NAME_MAX);
++        double chip_w = std::max(L_CHIP_H, text_w(num) + 30);
++        double name_w = nm ? text_w(nm) : 0;
++
++        double w = L_PAD + chip_w + (nm ? L_GAP + name_w : 0) + L_PAD;
++        size_t shown = apps.size();
++        PangoLayout *more = nullptr;
++        double more_w = 0;
++        auto icons_w = [&] (size_t n) { return n ? L_GAP + n * L_ICON + (n - 1) * L_ICON_GAP : 0.0; };
++        while (shown > 0 && w + icons_w(shown) + (shown < apps.size() ? L_GAP + more_w : 0) > max_w)
++        {
++            shown--;
++            if (more)
++            {
++                g_object_unref(more);
++            }
++
++            more   = text_layout(mcr, "+" + std::to_string(apps.size() - shown), "Inter Semi-Bold", 28);
++            more_w = text_w(more);
++        }
++
++        w += icons_w(shown) + (shown < apps.size() ? L_GAP + (more ? more_w : 0) : 0);
++        cairo_destroy(mcr);
++        cairo_surface_destroy(scratch);
++
++        int tw = std::ceil(w * L_K), th = std::ceil(L_H * L_K);
++        cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, tw, th);
++        cairo_t *cr = cairo_create(surface);
++        cairo_scale(cr, L_K, L_K);
++
++        // Card: mantle, surface0 edge, accent underline (the panel pills).
++        rounded(cr, 1, 1, w - 2, L_H - 2, 12);
++        rgba(cr, base, 0.9);
++        cairo_fill_preserve(cr);
++        cairo_set_line_width(cr, 2);
++        rgba(cr, surface0, 1);
++        cairo_stroke(cr);
++        cairo_save(cr);
++        rounded(cr, 1, 1, w - 2, L_H - 2, 12);
++        cairo_clip(cr);
++        rgba(cr, accent, 1);
++        cairo_rectangle(cr, 0, L_H - 5, w, 5);
++        cairo_fill(cr);
++        cairo_restore(cr);
++
++        double x = L_PAD, cy = (L_H - 3) / 2;
++        rounded(cr, x, cy - L_CHIP_H / 2, chip_w, L_CHIP_H, 10);
++        rgba(cr, accent, 0.18);
++        cairo_fill_preserve(cr);
++        rgba(cr, accent, 0.5);
++        cairo_stroke(cr);
++        cairo_identity_matrix(cr);
++        rgba(cr, accent, 1);
++        draw_text(cr, num, x + (chip_w - text_w(num)) / 2, cy);
++        x += chip_w;
++
++        if (nm)
++        {
++            x += L_GAP;
++            rgba(cr, text, 1);
++            draw_text(cr, nm, x, cy);
++            x += name_w;
++        }
++
++        if (shown > 0)
++        {
++            x += L_GAP;
++        }
++
++        for (size_t i = 0; i < shown; i++)
++        {
++            double a = apps[i].minimized_only ? 0.4 : 1.0;
++            double ix = x * L_K, iy = (cy - L_ICON / 2) * L_K, is = L_ICON * L_K;
++            if (auto icon = icon_for(apps[i].id))
++            {
++                double sw = cairo_image_surface_get_width(icon), sh = cairo_image_surface_get_height(icon);
++                cairo_save(cr);
++                cairo_translate(cr, ix, iy);
++                cairo_scale(cr, is / sw, is / sh);
++                cairo_set_source_surface(cr, icon, 0, 0);
++                cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD);
++                cairo_paint_with_alpha(cr, a);
++                cairo_restore(cr);
++            } else
++            {
++                // No icon: first letter on a surface1 tile.
++                cairo_save(cr);
++                cairo_scale(cr, L_K, L_K);
++                rounded(cr, x, cy - L_ICON / 2, L_ICON, L_ICON, 10);
++                rgba(cr, surface1, a);
++                cairo_fill(cr);
++                cairo_restore(cr);
++                std::string letter = apps[i].id.empty() ? "?" : std::string(1, ::toupper(apps[i].id[0]));
++                PangoLayout *l = text_layout(cr, letter, "Inter Bold", 28);
++                rgba(cr, subtext, a);
++                draw_text(cr, l, x + (L_ICON - text_w(l)) / 2, cy);
++                g_object_unref(l);
++            }
++
++            x += L_ICON + L_ICON_GAP;
++        }
++
++        if (shown < apps.size() && more)
++        {
++            x += L_GAP - L_ICON_GAP;
++            rgba(cr, subtext, 1);
++            draw_text(cr, more, x, cy);
++        }
++
++        g_object_unref(num);
++        if (nm)
++        {
++            g_object_unref(nm);
++        }
++
++        if (more)
++        {
++            g_object_unref(more);
++        }
++
++        cairo_destroy(cr);
++        cairo_surface_flush(surface);
++        return surface;
++    }
++
++  private:
++    wf::owned_texture_t draw(int number, const std::string& name, const std::vector<app_t>& apps,
++        double max_w)
++    {
++        cairo_surface_t *surface = draw_surface(number, name, apps, max_w);
++        wf::owned_texture_t tex{surface};
++        cairo_surface_destroy(surface);
++        return tex;
++    }
++
++  public:
++    void show()
++    {
++        fade_to(true);
++    }
++
++    void hide()
++    {
++        fade_to(false);
++    }
++
++    void set_test_data(wf::color_t a, std::map<std::string, std::string> paths)
++    {
++        accent = a;
++        icon_paths = std::move(paths);
++    }
++
++    // Re-read the JSON (called when expo opens).
++    void load()
++    {
++        free();
++        const char *rt = std::getenv("XDG_RUNTIME_DIR");
++        std::ifstream file(std::string(rt ? rt : "/tmp") + "/quickshell-flat/expo-labels.json");
++        if (!file)
++        {
++            return;
++        }
++
++        std::stringstream ss;
++        ss << file.rdbuf();
++        wf::json_t json;
++        if (wf::json_t::parse_string(ss.str(), json).has_value() || !json.is_object())
++        {
++            return;
++        }
++
++        if (json.has_member("accent") && json["accent"].is_string())
++        {
++            accent = hex(json["accent"].as_string(), accent);
++        }
++
++        if (json.has_member("names") && json["names"].is_object())
++        {
++            for (auto& key : json["names"].get_member_names())
++            {
++                if (json["names"][key].is_string())
++                {
++                    names[key] = json["names"][key].as_string();
++                }
++            }
++        }
++
++        if (json.has_member("icons") && json["icons"].is_object())
++        {
++            for (auto& key : json["icons"].get_member_names())
++            {
++                if (json["icons"][key].is_string())
++                {
++                    icon_paths[key] = json["icons"][key].as_string();
++                }
++            }
++        }
++    }
++
++    // Draw every preview's label. `bbox` is the output's layout geometry,
++    // `viewport` the wall's current viewport (what scale_box maps from).
++    void render(wf::output_t *output, const wf::render_target_t& target, const wf::geometry_t& bbox,
++        const wf::geometry_t& viewport, std::function<wf::geometry_t(wf::point_t)> ws_rect)
++    {
++        const float a = alpha();
++        if (a <= 0)
++        {
++            return;
++        }
++
++        auto grid = output->wset()->get_workspace_grid_size();
++        std::vector<std::pair<wf::geometry_t, wf::owned_texture_t*>> draws;
++        for (int x = 0; x < grid.width; x++)
++        {
++            for (int y = 0; y < grid.height; y++)
++            {
++                int n = y * grid.width + x + 1;
++                auto it = names.find(output->to_string() + ":" + std::to_string(n));
++                std::string name = it == names.end() ? "" : it->second;
++                auto apps = apps_on(output, {x, y});
++
++                std::string sig = name;
++                for (auto& a : apps)
++                {
++                    sig += "|" + a.id + (a.minimized_only ? "-" : "+");
++                }
++
++                auto& cell = cells[{x, y}];
++                if ((cell.sig != sig) || !cell.tex.get_texture())
++                {
++                    cell.sig = sig;
++                    cell.tex = draw(n, name, apps, bbox.width - 2 * L_INSET);
++                }
++
++                auto rect = wf::scale_box(viewport, bbox, ws_rect({x, y}));
++                double s  = (double)rect.width / bbox.width;
++                auto size = cell.tex.get_size();
++                wf::geometry_t g{
++                    std::round(rect.x + L_INSET * s),
++                    std::round(rect.y + L_INSET * s),
++                    std::round(size.width / L_K * s),
++                    std::round(size.height / L_K * s),
++                };
++                draws.push_back({g, &cell.tex});
++            }
++        }
++
++        wf::gles::run_in_context_if_gles([&]
++        {
++            wf::gles::bind_render_buffer(target);
++            GL_CALL(glBindBuffer(GL_ARRAY_BUFFER, 0));
++            for (auto& [g, tex] : draws)
++            {
++                if (tex->get_texture())
++                {
++                    tex->get_texture()->set_filter_mode(WLR_SCALE_FILTER_BILINEAR);
++                    // Premultiplied texture: scale every channel.
++                    OpenGL::render_texture(wf::gles_texture_t{tex->get_texture()}, target, g,
++                        glm::vec4(a, a, a, a));
++                }
++            }
++        });
++    }
++
++    void free()
++    {
++        fade_shown = false;
++        fade_from  = 0;
++        cells.clear();
++        for (auto& [id, surface] : icons)
++        {
++            if (surface)
++            {
++                cairo_surface_destroy(surface);
++            }
++        }
++
++        icons.clear();
++        names.clear();
++        icon_paths.clear();
++    }
++};
++}

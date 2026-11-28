@@ -23,14 +23,14 @@ rooted at `~` — see **Install** below.
 | --- | --- |
 | `.config/wayfire.ini` | Wayfire config: plugins, keybinds, outputs, autostart. Live-reloads on save |
 | `.config/wayfire/wf-profile` | Profile + accent switcher: `wf-profile flat`, `wf-profile accent <mocha color>`, `wf-profile restart-shell` |
-| `.config/wayfire/profiles/` | `flat.ini` (keys written into `wayfire.ini`, `@accent@` filled in), the current `accent`, and `templates/` that render accent-colored mako/wofi/wlogout styles |
-| `.config/wayfire/plugins/` | Custom C++ Wayfire plugins: `layer-slide` (slide/fade animations for layer-shell surfaces, genie minimize) and `swipe-gestures` |
-| `.config/wayfire/ws-cycle` | `SUPER + Tab`: next/previous workspace through the 3×3 grid in reading order, wrapping around |
+| `.config/wayfire/profiles/` | `flat.ini` (keys written into `wayfire.ini`, `@accent@` filled in), the current `accent`, and `templates/` that render accent-colored wofi/wlogout styles |
+| `.config/wayfire/plugins/` | Custom C++ Wayfire plugins: `layer-slide` (slide/fade animations for layer-shell surfaces, genie minimize), `swipe-gestures`, `round-corners` (rounded window corners) and `pixdecor-patch` (patched build of the pixdecor decorator) |
+| `.config/wayfire/ws-cycle` | (currently unbound; was `SUPER + Tab`) next/previous workspace through the 3×3 grid in reading order, wrapping around |
 | `.config/wayfire/grab-stranded` | Moves windows left on an unplugged monitor onto the focused one |
 | `.config/wayfire/xwayland-cursor` | Gives XWayland a themed root cursor (X clients without their own cursor otherwise show the built-in X) |
 | `.config/wayfire/edp-toggle`, `cube-goto` | Laptop leftovers, unbound: internal panel toggle; rotate the cube to workspace N |
 | `.config/wayfire/power-menu` | Opens wlogout with its buttons on the focused monitor (2×3 grid on the portrait screen) and `wlogout/layout-flat`, whose Suspend goes through `quickshell-flat/scripts/suspend.sh` (lock fully drawn before sleeping) |
-| `.config/quickshell-flat/` | The shell: bottom panel (now playing, quick toggles, taskbar, stats, tray, clock), a slide-out sidebar (media, toggles, sliders, system graphs, apps, notifications, power), a volume OSD, a lock screen (hypridle's Wayfire lock_cmd; hyprlock is the fallback), and an animated, music-reactive shader wallpaper (`shaders/`). See its `CLAUDE.md` for architecture notes |
+| `.config/quickshell-flat/` | The shell: bottom panel (now playing, quick toggles, taskbar, stats, tray, clock), a slide-out sidebar (media, toggles, sliders, system graphs, apps, notifications, power), its own notification daemon (popups + history in the sidebar, do not disturb), a volume OSD, a lock screen (hypridle's Wayfire lock_cmd; hyprlock is the fallback), and an animated, music-reactive shader wallpaper (`shaders/`). See its `CLAUDE.md` for architecture notes |
 
 ### Hyprland (fallback)
 
@@ -46,11 +46,12 @@ rooted at `~` — see **Install** below.
 | `.config/kitty/` | Terminal (Mocha colors, 0.9 opacity; `wayfire-profile.py` adds flat-profile padding) |
 | `.tmux.conf`, `.config/tmux/` | tmux keybinds; `flat.conf` theme matching the panel, `accent.sh` follows the accent |
 | `.claude/statusline.sh` | Claude Code status line in the same pill style |
-| `.config/mako/`, `.config/wofi/`, `.config/wlogout/` | Notifications, launcher, power menu (the `flat` variants are generated from the templates; `wlogout/layout-flat` is hand-written, Wayfire only) |
+| `.config/mako/`, `.config/wofi/`, `.config/wlogout/` | Notifications (Hyprland only; Wayfire uses quickshell-flat's), launcher, power menu (the `flat` variants are generated from the templates; `wlogout/layout-flat` is hand-written, Wayfire only) |
 | `.config/nvim/` | Neovim (native `vim.pack`, no plugin manager) |
 | `.config/yazi/`, `.config/btop/`, `.config/cava/`, `.config/zathura/`, `.config/fastfetch/` | File manager, system monitor, audio visualizer, PDF viewer, fetch |
 | `.config/starship*.toml` | Shell prompt: `starship-flat.toml` (default; generated from `wayfire/profiles/templates/`, follows the accent), classic powerline `starship.toml`/`-compact` (`STARSHIP_STYLE=classic`), `-tty` for the console |
-| `.config/systemd/user/` | User units: hypridle kept out of Wayfire (it runs its own), restic backup failure alerts (backups currently disabled) |
+| `.config/refind/` | rEFInd boot menu: Catppuccin overview background, lavender accent, no timeout; Windows (firmware BootNext, for BitLocker TPM), Arch, Firmware setup (`fwsetup/`). `sudo ./install.sh` puts it on the ESP; systemd-boot stays as fallback |
+| `.config/systemd/user/` | User units: hypridle kept out of Wayfire (it runs its own), restic backup failure alerts (alerts currently disabled; the system `restic-backup.timer` runs daily to B2) |
 | `.config/CLAUDE.md` | Notes on how the whole setup fits together, for Claude Code |
 | `.zshrc`, `.bashrc`, `.zprofile`, `.bash_profile`, `.vimrc`, `.gitconfig` | Shell/tooling config |
 
@@ -62,14 +63,14 @@ in `~/.local/lib/wayfire/`).
 ## Notable custom bits
 
 - **One live accent.** `wf-profile accent mauve` recolors the panel, window
-  borders, mako/wofi/wlogout, tmux, and the Claude Code status line without
+  borders, notifications, wofi/wlogout, tmux, and the Claude Code status line without
   restarting anything.
 - **Flat panel + sidebar** (`SUPER + A`): the sidebar slides in from the left
   with media controls, quick toggles (VPN / Tailscale exit node, power profile,
   idle, Bluetooth), brightness/volume sliders, system graphs and notifications.
 - **Fullscreen-aware panel**: slides off-screen when a fullscreen window is on
   the current workspace, and back up when you leave it or open the sidebar.
-- **`layer-slide` plugin**: slide/fade animations for the sidebar, notifications
+- **`layer-slide` plugin**: slide/fade animations for the sidebar, OSDs
   and launcher, plus a genie minimize effect aimed at the taskbar icon.
 - **3×3 workspace grid** per monitor: `SUPER + 1-9` jumps straight to one,
   `SUPER + Tab` steps through them, `SUPER + J/K` moves between rows, and
@@ -127,7 +128,7 @@ patches its `src/view.rs` to draw a dimmed backdrop (see the comment in
 Packages these configs use (all installed on the source machine):
 
 - **Desktop**: `wayfire`, `wayfire-plugins-extra`, `quickshell`,
-  `mako`, `wofi`, `wlogout`, `hyprlock`, `hypridle`, `wlopm`
+  `mako` (Hyprland), `wofi`, `wlogout`, `hyprlock`, `hypridle`, `wlopm`
 - **Hyprland fallback**: `hyprland`, `hyprpaper`
 - **Login**: `greetd`, `greetd-tuigreet`, `uwsm`
 - **Apps/CLI**: `kitty`, `tmux`, `neovim`, `yazi`, `zathura`, `btop`, `cava`,

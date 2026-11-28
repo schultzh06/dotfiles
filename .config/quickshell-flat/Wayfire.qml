@@ -18,11 +18,14 @@ import Quickshell.Io
 //          (sticky = on every workspace, onTop = always on top; wm-actions)
 //          (x/y relative to the output's *current* workspace, so a view on
 //           another workspace sits off-screen by whole output sizes)
+// focusedOutput: name of Wayfire's focused output (follows the cursor with
+//          the follow-focus plugin; updated on output-gain-focus)
 Singleton {
     id: root
 
     property var outputs: []
     property var views: []
+    property string focusedOutput: ""
     readonly property bool connected: bridge.running
 
     function output(name) {
@@ -97,6 +100,7 @@ Singleton {
                     var state = JSON.parse(data);
                     root.outputs = state.outputs;
                     root.views = state.views;
+                    root.focusedOutput = state.focusedOutput || "";
                 } catch (e) {
                     console.warn("Wayfire: bad snapshot:", e);
                 }

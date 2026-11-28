@@ -6,6 +6,9 @@ import QtQuick
 QtObject {
     id: root
     property string openOn: ""
+    // Height of the open sidebar's window (set by shell.qml), so the
+    // Top-layer catcher can cut it out of its input region.
+    property int height: 0
 
     function toggle(screenName) {
         MenuState.close();

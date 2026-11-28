@@ -8,7 +8,7 @@
 /* 80% mantle; Wayfire blurs behind it (flat.ini [blur], app_id "wofi"). */
 window {
     background-color: rgba(24, 24, 37, 0.8);
-    border: 2px solid #f5c2e7;
+    border: 2px solid #b4befe;
     border-radius: 0;
 }
 
@@ -23,7 +23,7 @@ window {
     color: #cdd6f4;
     background-color: rgba(49, 50, 68, 0.7);
     border: none;
-    border-bottom: 2px solid #f5c2e7;
+    border-bottom: 2px solid #b4befe;
     border-radius: 0;
     box-shadow: none;
 }
@@ -47,7 +47,7 @@ window {
 }
 
 #entry:selected {
-    background-color: #f5c2e7;
+    background-color: #b4befe;
 }
 
 #entry:selected #text {

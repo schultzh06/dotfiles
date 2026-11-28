@@ -1,0 +1,183 @@
+// catppuccin-mocha-flat: Plymouth splash matching rEFInd. Assets from
+// ../gen-flat.py; @ROOTDEV@ is filled in by ../install-flat.sh (the LUKS root
+// partition, e.g. nvme0n1p2).
+
+// ── Displays ──────────────────────────────────────────────────────────
+// Only the primary display gets the splash, like rEFInd: DP-2 is rotated in
+// Wayfire but plain landscape this early, so it would show everything
+// sideways. Every other display's viewport is moved far off the scene, so it
+// shows just the background color. Displays are listed in DRM connector
+// order; if the splash ever lands on DP-2 instead, set PRIMARY = 1.
+// This alone doesn't work on arch-matx: the firmware clones DP-1/DP-2 on one
+// CRTC, so Plymouth sees a single (mirrored) display. ../boot-dp1-only.sh
+// turns DP-2 off on the kernel command line until greetd starts instead.
+PRIMARY = 0;
+fun place_displays() {
+    for (i = 0; i < 8; i++) {
+        if (i == PRIMARY) {
+            Window.SetX(i, 0);
+            Window.SetY(i, 0);
+        } else {
+            Window.SetX(i, 100000);
+            Window.SetY(i, 0);
+        }
+    }
+}
+place_displays();
+Plymouth.SetDisplayHotplugFunction(place_displays);
+
+W = Window.GetWidth(PRIMARY);
+H = Window.GetHeight(PRIMARY);
+if (!W) { W = Window.GetWidth(); H = Window.GetHeight(); }
+Window.SetBackgroundTopColor(0.118, 0.118, 0.180);     // Mocha base
+Window.SetBackgroundBottomColor(0.118, 0.118, 0.180);
+
+// ── Layout ────────────────────────────────────────────────────────────
+FONT = "Inter 11";          // points at 96 dpi: 11pt ~ 14.7px
+MSG_FONT = "Inter 10";
+LOGO_SIZE = 160;
+GAP = 96;                   // logo -> field
+FIELD_W = 300;
+FIELD_H = 40;
+TOP = Math.Int((H - (LOGO_SIZE + GAP + FIELD_H)) / 2);
+FIELD_X = Math.Int((W - FIELD_W) / 2);
+FIELD_Y = TOP + LOGO_SIZE + GAP;
+HINT_Y = FIELD_Y + FIELD_H + 14;
+MSG_Y = HINT_Y + 24;
+DEVICE = "@ROOTDEV@";
+
+bg_image = Image("background.png");
+bg = Sprite(bg_image.Scale(W, H));
+bg.SetPosition(0, 0, -100);
+
+logo_image = Image("logo.png");
+logo = Sprite(logo_image);
+logo.SetPosition(Math.Int((W - logo_image.GetWidth()) / 2), TOP, 10);
+
+field_image = Image("field.png");
+field = Sprite(field_image);
+field.SetPosition(FIELD_X, FIELD_Y, 10);
+
+lock_image = Image("lock.png");
+lock = Sprite(lock_image);
+lock.SetPosition(FIELD_X + 14, FIELD_Y + Math.Int((FIELD_H - lock_image.GetHeight()) / 2), 11);
+
+arrow_image = Image("arrow.png");
+arrow = Sprite(arrow_image);
+arrow.SetPosition(FIELD_X + FIELD_W - 14 - arrow_image.GetWidth(),
+                  FIELD_Y + Math.Int((FIELD_H - arrow_image.GetHeight()) / 2), 11);
+
+hint = Sprite();
+hint.SetZ(11);
+message = Sprite();
+message.SetZ(11);
+
+// Spinner: a fully pre-rendered animation (gen-flat.py spinner_frames), one
+// frame per refresh tick. No Image.Rotate: it doesn't antialias and mangles
+// a 28px arc.
+SPINNER_FRAMES = 70;
+for (i = 0; i < SPINNER_FRAMES; i++) {
+    if (i < 10) spinner_frames[i] = Image("spinner-0" + i + ".png");
+    else spinner_frames[i] = Image("spinner-" + i + ".png");
+}
+SPIN = spinner_frames[0].GetWidth();
+spinner = Sprite(spinner_frames[0]);
+spinner.SetPosition(Math.Int((W - SPIN) / 2), FIELD_Y + Math.Int((FIELD_H - SPIN) / 2), 11);
+
+dot_image = Image("dot.png");
+DOT = dot_image.GetWidth();
+MAX_DOTS = 18;
+for (i = 0; i < MAX_DOTS; i++) {
+    dots[i] = Sprite(dot_image);
+    dots[i].SetZ(12);
+    dots[i].SetOpacity(0);
+}
+
+// ── Prompt text ───────────────────────────────────────────────────────
+// 1 if `s` contains `w` (of length `wl`). Bounded loop: CharAt past the
+// end isn't guaranteed to compare equal to "".
+fun has(s, w, wl) {
+    for (i = 0; i < 160; i++) {
+        m = 1;
+        for (j = 0; j < wl; j++) {
+            if (s.CharAt(i + j) != w.CharAt(j)) m = 0;
+        }
+        if (m) return 1;
+    }
+    return 0;
+}
+
+fun prompt_text(prompt) {
+    if (has(prompt, "PIN", 3)) return "Enter FIDO2 PIN to unlock " + DEVICE;
+    if (has(prompt, "ecovery", 7)) return "Enter recovery key to unlock " + DEVICE;
+    if (has(prompt, "assphrase", 9) || has(prompt, "assword", 7)) return "Enter passphrase to unlock " + DEVICE;
+    if (prompt == "") return "Enter passphrase to unlock " + DEVICE;
+    return prompt;
+}
+
+// ── States ────────────────────────────────────────────────────────────
+fun show_field(on) {
+    field.SetOpacity(on);
+    lock.SetOpacity(on);
+    hint.SetOpacity(on);
+    spinner.SetOpacity(1 - on);
+    if (!on) {
+        arrow.SetOpacity(0);
+        for (i = 0; i < MAX_DOTS; i++) dots[i].SetOpacity(0);
+    }
+}
+
+global.last_prompt = "\x01";
+fun password_callback(prompt, bullets) {
+    global.mode = "password";
+    show_field(1);
+    if (prompt != global.last_prompt) {
+        global.last_prompt = prompt;
+        img = Image.Text(prompt_text(prompt), 0.651, 0.678, 0.784, 1, FONT);   // subtext0
+        hint.SetImage(img);
+        hint.SetPosition(Math.Int((W - img.GetWidth()) / 2), HINT_Y, 11);
+    }
+    n = Math.Min(bullets, MAX_DOTS);
+    if (n == 0) arrow.SetOpacity(0);
+    else arrow.SetOpacity(1);
+    row = n * DOT + (n - 1) * 2;
+    x0 = Math.Int((W - row) / 2);
+    y0 = FIELD_Y + Math.Int((FIELD_H - DOT) / 2);
+    for (i = 0; i < MAX_DOTS; i++) {
+        if (i < n) {
+            dots[i].SetPosition(x0 + i * (DOT + 2), y0, 12);
+            dots[i].SetOpacity(1);
+        } else {
+            dots[i].SetOpacity(0);
+        }
+    }
+}
+Plymouth.SetDisplayPasswordFunction(password_callback);
+
+fun normal_callback() {
+    global.mode = "normal";
+    show_field(0);
+    message.SetOpacity(0);
+}
+Plymouth.SetDisplayNormalFunction(normal_callback);
+
+fun message_callback(text) {
+    img = Image.Text(text, 0.498, 0.518, 0.612, 1, MSG_FONT);              // overlay1
+    message.SetImage(img);
+    if (global.mode == "password") y = MSG_Y;
+    else y = FIELD_Y + FIELD_H + 14;
+    message.SetPosition(Math.Int((W - img.GetWidth()) / 2), y, 11);
+    message.SetOpacity(1);
+}
+Plymouth.SetMessageFunction(message_callback);
+
+global.tick = 0;
+fun refresh_callback() {
+    if (global.mode != "password") {
+        global.tick++;
+        spinner.SetImage(spinner_frames[global.tick % SPINNER_FRAMES]);
+    }
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+normal_callback();

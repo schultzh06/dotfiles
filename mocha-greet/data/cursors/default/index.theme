@@ -1,0 +1,3 @@
+# cage ignores XCURSOR_THEME and always loads "default"; found via XCURSOR_PATH
+[Icon Theme]
+Inherits=Bibata-Modern-Ice

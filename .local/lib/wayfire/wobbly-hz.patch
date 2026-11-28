@@ -1,0 +1,74 @@
+diff --git a/plugins/wobbly/meson.build b/plugins/wobbly/meson.build
+index 40b6dcc..768af1d 100644
+--- a/plugins/wobbly/meson.build
++++ b/plugins/wobbly/meson.build
+@@ -5,6 +5,7 @@ wobbly = shared_module('wobbly',
+                        include_directories: [wayfire_api_inc, wayfire_conf_inc, plugins_common_inc],
+                        dependencies: [wlroots, pixman, wfconfig, plugin_pch_dep],
+                        link_with: wobbly_c_model,
++                       link_args: ['-Wl,-Bsymbolic'],
+                        install: true,
+                        install_dir: join_paths(get_option('libdir'), 'wayfire'))
+ 
+diff --git a/plugins/wobbly/wobbly.c b/plugins/wobbly/wobbly.c
+index 12cf99b..54c5f6b 100644
+--- a/plugins/wobbly/wobbly.c
++++ b/plugins/wobbly/wobbly.c
+@@ -301,9 +301,17 @@ static void springExertForces(Spring *spring, float k)
+     objectApplyForce (spring->b, k * db.x, k * db.y);
+ }
+ 
++/* Physics sub-step. Upstream integrated in fixed 15 ms steps (h = 1 in its
++ * units), so on high refresh outputs the shape only changed every few frames.
++ * We step at WOBBLY_STEP_HZ and scale each step by h = step / 15 ms, so the
++ * dynamics (spring_k, friction, mass) keep their upstream meaning. */
++#define WOBBLY_STEP_HZ 120.0f
++#define WOBBLY_STEP_MS (1000.0f / WOBBLY_STEP_HZ)
++#define WOBBLY_H (WOBBLY_STEP_MS / 15.0f)
++
+ static float modelStepObject(Object *object, float friction, float *force)
+ {
+-    object->theta += 0.05f;
++    object->theta += 0.05f * WOBBLY_H;
+ 
+     if (object->immobile)
+     {
+@@ -320,11 +328,11 @@ static float modelStepObject(Object *object, float friction, float *force)
+         object->force.x -= friction * object->velocity.x;
+         object->force.y -= friction * object->velocity.y;
+ 
+-        object->velocity.x += object->force.x / WOBBLY_MASS;
+-        object->velocity.y += object->force.y / WOBBLY_MASS;
++        object->velocity.x += object->force.x / WOBBLY_MASS * WOBBLY_H;
++        object->velocity.y += object->force.y / WOBBLY_MASS * WOBBLY_H;
+ 
+-        object->position.x += object->velocity.x;
+-        object->position.y += object->velocity.y;
++        object->position.x += object->velocity.x * WOBBLY_H;
++        object->position.y += object->velocity.y * WOBBLY_H;
+ 
+         *force = fabs(object->force.x) + fabs(object->force.y);
+ 
+@@ -341,7 +349,7 @@ static int modelStep(Model *model, float friction, float k, float time)
+     float velocitySum = 0.0f;
+     float force, forceSum = 0.0f;
+ 
+-    model->steps += time / 15.0f;
++    model->steps += time / WOBBLY_STEP_MS;
+     steps = floor (model->steps);
+     model->steps -= steps;
+ 
+@@ -523,9 +531,11 @@ void wobbly_prepare_paint(struct wobbly_surface *surface, int msSinceLastPaint)
+     {
+         if (ww->wobbly & (WobblyInitial | WobblyVelocity | WobblyForce))
+         {
++            /* Always step by real elapsed time. Upstream used a fixed 16 ms per
++             * paint until the model had velocity, which made the grab/release
++             * wobble refresh-rate dependent (much stiffer on a 240 Hz output). */
+             ww->wobbly = modelStep(ww->model, friction, springK,
+-                    (ww->wobbly & WobblyVelocity) ?
+-                    msSinceLastPaint : 16);
++                    msSinceLastPaint);
+ 
+             if (ww->wobbly) {
+                 modelCalcBounds(ww->model);

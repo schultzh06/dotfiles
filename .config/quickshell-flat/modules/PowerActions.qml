@@ -5,11 +5,17 @@ import "../"
 
 // Lock / suspend / log out / reboot / shut down / reboot into Windows. The
 // last four need a second click within 3s (the button turns red and asks)
-// so a stray click can't end the session.
+// so a stray click can't end the session. `compact` (the sidebar's footer):
+// small glyph-only squares; an armed one widens to show "Sure?", and
+// `hoveredLabel` names the hovered action for a caption beside the row.
 RowLayout {
     id: root
-    Layout.fillWidth: true
-    spacing: 6
+    property bool compact: false
+    readonly property string hoveredLabel: hoveredKey === "" ? "" : labels[hoveredKey]
+    property string hoveredKey: ""
+    property var labels: ({})
+    Layout.fillWidth: !compact
+    spacing: compact ? 4 : 6
     signal acted()
 
     property string armed: ""
@@ -34,8 +40,12 @@ RowLayout {
             id: btn
             required property var modelData
             readonly property bool isArmed: root.armed === modelData.key
-            Layout.fillWidth: true
-            implicitHeight: 52
+            Component.onCompleted: root.labels[modelData.key] = modelData.label
+            Layout.fillWidth: !root.compact
+            implicitWidth: root.compact ? (isArmed ? compactRow.implicitWidth + 20 : 34) : 0
+            implicitHeight: root.compact ? 34 : 52
+            Behavior on implicitWidth { NumberAnimation { duration: Theme.animFast; easing.type: Theme.easeOutCubic } }
+            clip: root.compact
             color: isArmed ? Theme.alpha(Theme.red, 0.25) : (mouse.containsMouse ? Theme.surface0 : Theme.alpha(Theme.surface0, 0.55))
             Behavior on color { ColorAnimation { duration: Theme.animFast } }
             Rectangle {
@@ -44,7 +54,30 @@ RowLayout {
                 color: btn.isArmed ? Theme.red : (mouse.containsMouse ? Theme.accent : "transparent")
             }
 
+            Row {
+                id: compactRow
+                visible: root.compact
+                anchors.centerIn: parent
+                spacing: 6
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    font.family: Theme.iconFontFamily
+                    font.pixelSize: 14
+                    color: btn.isArmed ? Theme.red : (mouse.containsMouse ? Theme.text : Theme.subtext1)
+                    text: btn.modelData.glyph
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: btn.isArmed
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 11
+                    color: Theme.red
+                    text: "Sure?"
+                }
+            }
+
             Column {
+                visible: !root.compact
                 anchors.centerIn: parent
                 spacing: 4
                 Text {
@@ -68,6 +101,10 @@ RowLayout {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
+                onContainsMouseChanged: {
+                    if (containsMouse) root.hoveredKey = btn.modelData.key;
+                    else if (root.hoveredKey === btn.modelData.key) root.hoveredKey = "";
+                }
                 onClicked: {
                     if (btn.modelData.confirm && !btn.isArmed) {
                         root.armed = btn.modelData.key;

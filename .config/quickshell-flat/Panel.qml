@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+
 import "./modules" as Modules
 
 // The flat profile's single bottom panel (replaces the macOS profile's top
@@ -20,9 +21,12 @@ Item {
     // the reserved space, which is excluded from the input mask.
     height: Theme.panelHeight
 
-    Rectangle {
+    // Outer blocks fit the wider side group (both mirror each other).
+    Modules.PanelStripes {
         anchors.fill: parent
-        color: Theme.alpha(Theme.mantle, Theme.panelOpacityFor(panel.screen))
+        sideWidth: Math.max(leftGroup.x + leftGroup.width,
+            panel.width - rightGroup.x) + Theme.panelStripePad
+        opacity: Theme.panelOpacityFor(panel.screen)
     }
     Rectangle {
         anchors { left: parent.left; right: parent.right; top: parent.top }
@@ -35,7 +39,7 @@ Item {
         anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
         spacing: 6
         Modules.ArchMenu {}
-        Modules.NowPlaying { underlineColor: Theme.red; compact: panel.compact }
+        Modules.NowPlaying { underlineColor: Theme.pink; compact: panel.compact }
 
         // The quick toggles share one pill (and one underline) so they read
         // as a single group rather than four separate items.
@@ -48,7 +52,7 @@ Item {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 height: Theme.underlineHeight
                 radius: 1
-                color: Theme.peach
+                color: Theme.mauve
             }
             RowLayout {
                 id: toggles
@@ -60,7 +64,7 @@ Item {
                 Modules.BluetoothPill { underline: false; idleColor: "transparent" }
             }
         }
-        Modules.Clipboard { underlineColor: Theme.yellow }
+        Modules.Clipboard { underlineColor: Theme.flamingo; visible: !panel.compact }
         Modules.TrayMenu {}
     }
 
@@ -77,10 +81,10 @@ Item {
         id: rightGroup
         anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
         spacing: 6
-        Modules.StatsPill { underlineColor: Theme.green; visible: !panel.compact }
+        Modules.StatsPill { underlineColor: Theme.green }
         Modules.Volume { underlineColor: Theme.teal }
-        Modules.Network { underlineColor: Theme.blue; compact: panel.compact }
+        Modules.Network { underlineColor: Theme.rosewater; visible: !panel.compact; compact: panel.compact }
         Modules.Battery { underlineColor: Theme.lavender }
-        Modules.PanelClock { underlineColor: Theme.mauve; compact: panel.compact }
+        Modules.PanelClock { underlineColor: Theme.blue; compact: panel.compact }
     }
 }
