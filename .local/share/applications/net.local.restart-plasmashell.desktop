@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Restart Plasma shell
+Exec=systemctl --user restart plasma-plasmashell.service
+NoDisplay=true
+X-KDE-GlobalAccel-CommandShortcut=true

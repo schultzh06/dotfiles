@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=kitty
+Icon=terminal
+Exec=kitty --class net.local.kitty-float -o remember_window_size=no -o initial_window_width=95c -o initial_window_height=32c
+StartupWMClass=net.local.kitty-float
+NoDisplay=true
+X-KDE-GlobalAccel-CommandShortcut=true

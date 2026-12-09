@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Bitwarden
+Comment=Bitwarden extension popup as a Brave app window (dock pin, like quickshell-flat)
+Exec=brave --app=chrome-extension://nngceckbapebfimnlniiiahkandclblb/popup/index.html
+Icon=bitwarden
+StartupWMClass=brave-nngceckbapebfimnlniiiahkandclblb-Default
+Categories=Utility;Security;

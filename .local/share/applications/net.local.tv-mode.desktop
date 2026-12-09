@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TV mode
+Comment=Toggle TV-only output + Steam Big Picture
+Icon=video-television
+Exec=/home/schultzh/.local/bin/tv-mode toggle
+NoDisplay=true
+X-KDE-GlobalAccel-CommandShortcut=true
