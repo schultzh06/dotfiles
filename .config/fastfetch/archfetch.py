@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""fastfetch with an animated Arch logo (Catppuccin Mocha).
+"""fastfetch with an animated Arch logo (Rosé Pine Moon).
 
 The logo is fastfetch's built-in Arch ASCII art, coloured per character.
 `--write-logo` renders the resting frame
@@ -39,8 +39,9 @@ DURATION = 3.6       # seconds; one full gradient cycle
 BUILD = 0.8          # seconds of the build-in at the start
 
 # Gradient stops, ping-ponged so the cycle has no seam.
-PALETTE = ["#f5c2e7", "#cba6f7", "#b4befe", "#89b4fa", "#74c7ec", "#89b4fa", "#b4befe", "#cba6f7"]
-SHINE = (245, 224, 220)  # rosewater
+# rose -> iris -> foam -> pine and back (Rosé Pine Moon)
+PALETTE = ["#ea9a97", "#c4a7e7", "#9ccfd8", "#3e8fb0", "#9ccfd8", "#c4a7e7"]
+SHINE = (224, 222, 244)  # text
 
 
 def hex_rgb(h):

@@ -1,0 +1,7 @@
+# Rosé Pine Moon: one colour per bar, sweeping foam -> iris -> love -> rose
+[color]
+horizontal_gradient = 1
+horizontal_gradient_color_1 = '#9ccfd8'
+horizontal_gradient_color_2 = '#c4a7e7'
+horizontal_gradient_color_3 = '#eb6f92'
+horizontal_gradient_color_4 = '#ea9a97'

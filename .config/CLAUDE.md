@@ -6,7 +6,7 @@ Guidance for Claude Code when working anywhere in `~/.config` (Arch Linux deskto
 
 - **Never kill or disrupt the session without asking.** Ask before restarting Wayfire/Hyprland, logging out, restarting greetd/uwsm, or anything else that would end the session. Same for synthetic input (wtype/ydotool/virtual pointers, focusing or moving windows, fullscreening, switching workspaces) — only when explicitly OK'd.
 - **Restarting Quickshell is fine unless the screen is locked**, and usually unnecessary: it hot-reloads on file save. `wf-profile restart-shell` (Super+Shift+R) restarts it properly and refuses while locked (killing the lock client shows Wayfire's 💥 crashed-lock screen until the respawned shell re-locks). It runs under `quickshell-flat/scripts/run.sh`, which respawns a dead `qs`.
-- **Catppuccin Mocha everywhere.** Any new theme, config or UI matches Mocha and, where it has an accent, follows the live accent (see below) instead of hardcoding one.
+- **Catppuccin Mocha everywhere** (except KDE Plasma, which uses **Rosé Pine Moon**). Any new theme, config or UI matches Mocha and, where it has an accent, follows the live accent (see below) instead of hardcoding one.
 - **Keep profiles isolated.** Each Quickshell config / compositor setup must stay independently runnable: don't edit `quickshell/` (Hyprland) or `hypr/` while working on the Wayfire flat setup, or vice versa.
 - Screenshots: `grim -o DP-1 file.png`. Use the scratchpad, not `~`.
 
@@ -16,9 +16,9 @@ Desktop `arch-matx` (moved from the Lenovo Slim Pro 7 laptop in Nov 2026, same 2
 
 Leftover laptop bits that are harmless here: `wayfire/edp-toggle` (unbound), brightness/kbd-backlight sliders (hidden with no backlight device), the battery idle schedule (`idle-wayfire.sh` treats no battery as AC).
 
-## Desktop: Wayfire (daily) + Hyprland (occasional)
+## Desktop: KDE Plasma (daily), Wayfire + Hyprland (kept)
 
-**Wayfire, flat profile, is the daily driver.** Hyprland still gets booted sometimes. The old Wayfire "mac" profile was deleted; `flat` is the only profile.
+**KDE Plasma 6 is the daily driver since 2026-11-28 (for now).** Before that it was Wayfire (flat profile); Wayfire and Hyprland configs stay intact and runnable for when they get booted. The old Wayfire "mac" profile was deleted; `flat` is the only profile.
 
 | Path | What |
 | --- | --- |

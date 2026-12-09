@@ -72,6 +72,7 @@ vim.pack.add({
     "https://github.com/nvim-tree/nvim-tree.lua",
     "https://github.com/christoomey/vim-tmux-navigator",
     "https://github.com/catppuccin/nvim",
+    { src = "https://github.com/rose-pine/neovim", name = "rose-pine" },
     "https://github.com/ibhagwan/fzf-lua",
     "https://github.com/nvim-treesitter/nvim-treesitter",
     "https://github.com/MeanderingProgrammer/render-markdown.nvim",
@@ -93,11 +94,20 @@ require("mini.pairs").setup()
 require("mini.surround").setup()
 
 -- ---- colorscheme ----
+-- Rosé Pine Moon under KDE Plasma (matches ~/.config/plasma-rice), Catppuccin
+-- Mocha everywhere else (Wayfire/Hyprland). Override with NVIM_THEME=rose-pine
+-- or NVIM_THEME=catppuccin; `:colorscheme` switches inside a running nvim.
 require("catppuccin").setup({
     flavour = "mocha",
     transparent_background = true,
 })
-vim.cmd.colorscheme("catppuccin")
+require("rose-pine").setup({
+    variant = "moon",
+    styles = { transparency = true },
+})
+local theme = vim.env.NVIM_THEME
+    or ((vim.env.XDG_CURRENT_DESKTOP or ""):find("KDE") and "rose-pine" or "catppuccin")
+vim.cmd.colorscheme(theme)
 
 -- ---- treesitter ----
 -- nvim-treesitter's main branch (needed on 0.12+) has no :TSInstall;

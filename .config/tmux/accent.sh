@@ -11,13 +11,17 @@ declare -A mocha=(
     [blue]=89b4fa [lavender]=b4befe
 )
 
-name=$(tr -d '[:space:]' < "$HOME/.config/wayfire/profiles/accent" 2>/dev/null)
-hex=${mocha[$name]:-${mocha[pink]}}
+if [[ $XDG_CURRENT_DESKTOP == KDE ]]; then
+    # KDE Plasma: Rosé Pine Moon, iris accent over its mantle (see rosepine.conf)
+    hex=c4a7e7 mantle=1f1d30
+else
+    name=$(tr -d '[:space:]' < "$HOME/.config/wayfire/profiles/accent" 2>/dev/null)
+    hex=${mocha[$name]:-${mocha[pink]}} mantle=181825
+fi
 
-# Blend the accent over mantle (#181825) at pct/100.
+# Blend the accent over mantle at pct/100.
 tint() {
     local pct=$1 out="" i a b
-    local mantle=181825
     for i in 0 2 4; do
         a=$((16#${hex:i:2})) b=$((16#${mantle:i:2}))
         out+=$(printf '%02x' $(( b + (a - b) * pct / 100 )))

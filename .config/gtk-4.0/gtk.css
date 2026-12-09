@@ -1,34 +1,61 @@
-/* Catppuccin Mocha (pink) GTK theme for GTK 4 / libadwaita apps, which ignore
- * gtk-theme-name. Imported first so the traffic-light overrides below win. */
-@import url("file:///usr/share/themes/catppuccin-mocha-pink-standard+default/gtk-4.0/gtk-dark.css");
+/* Rosé Pine Moon for GTK 4 / libadwaita apps (they ignore gtk-theme-name),
+ * matching the KDE RosePineMoon colour scheme. Accent = iris.
+ * Window buttons are left as libadwaita's standard min/max/close. */
+@define-color accent_color #c4a7e7;
+@define-color accent_bg_color #c4a7e7;
+@define-color accent_fg_color #232136;
 
-/* macOS-style traffic-light window buttons (Catppuccin red/yellow/green),
- * matching the Wayfire pixdecor title bars and ~/.config/gtk-3.0/gtk.css.
- * Also applies to libadwaita apps, which always load this file. Button
- * order comes from the GNOME button-layout setting (close,minimize,maximize
- * on the left). Glyphs only show on hover; unfocused windows grey out. */
-windowcontrols {
-  border-spacing: 6px;
+@define-color destructive_color #eb6f92;
+@define-color destructive_bg_color #eb6f92;
+@define-color destructive_fg_color #232136;
+@define-color success_color #9ccfd8;
+@define-color success_bg_color #3e8fb0;
+@define-color success_fg_color #e0def4;
+@define-color warning_color #f6c177;
+@define-color warning_bg_color #f6c177;
+@define-color warning_fg_color #232136;
+@define-color error_color #eb6f92;
+@define-color error_bg_color #eb6f92;
+@define-color error_fg_color #232136;
+
+@define-color window_bg_color #232136;
+@define-color window_fg_color #e0def4;
+@define-color view_bg_color #2a273f;
+@define-color view_fg_color #e0def4;
+@define-color headerbar_bg_color #2a273f;
+@define-color headerbar_fg_color #e0def4;
+@define-color headerbar_border_color #393552;
+@define-color headerbar_backdrop_color #232136;
+@define-color headerbar_shade_color rgba(0, 0, 0, 0.36);
+@define-color headerbar_darker_shade_color rgba(0, 0, 0, 0.9);
+@define-color sidebar_bg_color #2a273f;
+@define-color sidebar_fg_color #e0def4;
+@define-color sidebar_backdrop_color #232136;
+@define-color sidebar_shade_color rgba(0, 0, 0, 0.25);
+@define-color sidebar_border_color #393552;
+@define-color secondary_sidebar_bg_color #2a283e;
+@define-color secondary_sidebar_fg_color #e0def4;
+@define-color secondary_sidebar_backdrop_color #232136;
+@define-color secondary_sidebar_shade_color rgba(0, 0, 0, 0.25);
+@define-color secondary_sidebar_border_color #393552;
+@define-color card_bg_color #393552;
+@define-color card_fg_color #e0def4;
+@define-color card_shade_color rgba(0, 0, 0, 0.36);
+@define-color dialog_bg_color #2a273f;
+@define-color dialog_fg_color #e0def4;
+@define-color popover_bg_color #2a273f;
+@define-color popover_fg_color #e0def4;
+@define-color popover_shade_color rgba(0, 0, 0, 0.25);
+@define-color thumbnail_bg_color #393552;
+@define-color thumbnail_fg_color #e0def4;
+@define-color shade_color rgba(0, 0, 0, 0.36);
+@define-color scrollbar_outline_color rgba(0, 0, 0, 0.5);
+
+/* libadwaita 1.6+ */
+:root {
+  --accent-bg-color: #c4a7e7;
+  --accent-fg-color: #232136;
+  --accent-color: #c4a7e7;
 }
-windowcontrols > button {
-  min-width: 14px;
-  min-height: 14px;
-  padding: 0;
-  margin: 0;
-  background: none;
-  box-shadow: none;
-}
-windowcontrols > button > image {
-  min-width: 13px;
-  min-height: 13px;
-  padding: 0;
-  border-radius: 100%;
-  color: transparent;
-  box-shadow: none;
-  -gtk-icon-size: 9px;
-}
-windowcontrols > button.close > image { background-color: #f38ba8; }
-windowcontrols > button.minimize > image { background-color: #f9e2af; }
-windowcontrols > button.maximize > image { background-color: #a6e3a1; }
-windowcontrols > button:hover > image { color: rgba(17, 17, 27, 0.7); }
-windowcontrols > button:backdrop > image { background-color: #45475a; }
+
+@import 'colors.css';

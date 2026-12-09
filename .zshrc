@@ -153,6 +153,8 @@ STARSHIP_WIDE_MIN_COLS=100
 _starship_pick_config() {
   if [[ $TERM == linux ]]; then
     export STARSHIP_CONFIG="$HOME/.config/starship-tty.toml"
+  elif [[ $STARSHIP_STYLE == flat && $XDG_CURRENT_DESKTOP == KDE && -r $HOME/.config/starship-rosepine.toml ]]; then
+    export STARSHIP_CONFIG="$HOME/.config/starship-rosepine.toml"   # Rosé Pine under Plasma
   elif [[ $STARSHIP_STYLE == flat && -r $HOME/.config/starship-flat.toml ]]; then
     export STARSHIP_CONFIG="$HOME/.config/starship-flat.toml"
   elif (( COLUMNS < STARSHIP_WIDE_MIN_COLS )); then
@@ -185,6 +187,23 @@ case ":$PATH:" in
 esac
 
 # go end
+
+# Tux + cow fortune on every new kitty window/tab (not inside tmux or nested shells),
+# and again after `clear`
+export COWPATH=$HOME/.local/share/cowsay/cows
+greet() {
+  # The bubble's text is colored after cowsay draws it (escape codes in the
+  # input would throw off its width): palette color 6 = rose in Rosé Pine Moon.
+  fortune art ascii-art computers definitions disclaimer drugs fortunes linux miscellaneous news humorists paradoxum songs-poems |
+    cowsay -f tuxcow |
+    awk 'NR == 1 || done { print; next }
+         /^ -+$/         { done = 1; print; next }
+         { n = length($0); printf "%s\033[35m%s\033[39m%s\n", substr($0, 1, 2), substr($0, 3, n - 4), substr($0, n - 1) }'
+}
+clear() { command clear "$@" && greet }
+if [[ -o interactive && -n $KITTY_WINDOW_ID && -z $TMUX && $SHLVL -le 1 ]]; then
+  greet
+fi
 
 # syntax highlighting must be LAST
 source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
